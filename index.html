@@ -980,24 +980,28 @@ async function doArchive(){const days=parseInt($('#c-arch').value,10)||90;const 
   toast('Готово: '+L.length+' грузов в архиве');}
 
 /* ---------- receipts ---------- */
-function rcptData(bid,key){const b=S.X.batches.get(bid);if(!b)return[];
+/* Грузы без машины — отдельная «машина» для квитанций */
+const NOB='__none';
+function noBatch(){const ships=S.X.ships.filter(s=>!s.batchId||!S.X.batches.has(s.batchId));return ships.length?{id:NOB,none:true,number:'',plate:'',dateArrived:'',ships,cnt:[0,0,0,0]}:null;}
+function rcptBatchObj(bid){return bid===NOB?noBatch():S.X.batches.get(bid);}
+function rcptData(bid,key){const b=rcptBatchObj(bid);if(!b)return[];
   const by=new Map();b.ships.forEach(s=>{if(s.own)return;const k=ck(s.client);if(key&&k!==key)return;(by.get(k)||by.set(k,[]).get(k)).push(s);});
   return [...by.entries()].sort((a,c)=>a[0].localeCompare(c[0])).map(([k,ships])=>({b,c:S.X.clients.get(k),ships}));}
 function fitText(x,t,w){t=String(t??'');if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';}
 function rcptPages(d){const per=22;const pages=[];for(let i=0;i<Math.max(1,d.ships.length);i+=per)pages.push(d.ships.slice(i,i+per));return pages;}
 function drawRcpt(d,rows,pi,pn,startIdx){
   const W=1240,H=1754,M=80;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
-  const F=(w,s)=>`${w} ${s}px Manrope, "Segoe UI", Roboto, Arial, sans-serif`;const ink='#0E1E26',mut='#5B6C75',line='#D9E1E4';
+  const F=(w,s)=>`${w} ${s}px "Golos Text", "Segoe UI", Roboto, Arial, sans-serif`;const ink='#0E1E26',mut='#5B6C75',line='#D9E1E4';
   x.fillStyle='#fff';x.fillRect(0,0,W,H);
   x.fillStyle='#0D3A48';x.fillRect(0,0,W,150);x.fillStyle='#fff';x.font=F(800,44);x.fillText('JETIGEN CARGO',M,92);
   x.font=F(600,24);x.textAlign='right';x.fillText('Иу → Бишкек · грузоперевозки',W-M,90);x.textAlign='left';
   x.fillStyle='#F0A00A';for(let i=0;i<W;i+=34)x.fillRect(i,146,20,6);
   const b=d.b,c=d.c||{code:'—',card:null,debt:0},card=c.card||{};
-  x.fillStyle=ink;x.font=F(800,40);x.fillText('КВИТАНЦИЯ № '+(b.number||'')+'-'+c.code,M,240);
+  x.fillStyle=ink;x.font=F(800,40);x.fillText('КВИТАНЦИЯ № '+(b.none?today().replace(/-/g,'').slice(2):(b.number||''))+'-'+c.code,M,240);
   x.font=F(500,24);x.fillStyle=mut;x.textAlign='right';x.fillText('Дата: '+dmy(today()).replace(/\.(\d\d)$/,'.20$1'),W-M,240);x.textAlign='left';
   const info=(lab,val,ix,iy)=>{x.font=F(600,20);x.fillStyle=mut;x.fillText(lab,ix,iy);x.font=F(700,28);x.fillStyle=ink;x.fillText(fitText(x,val||'—',480),ix,iy+36);};
   info('Клиент',c.code+(card.name?' · '+card.name:''),M,300);info('Телефон',card.phone||card.whatsapp||'',M,390);
-  info('Машина','№ '+(b.number||'')+(b.plate?' · '+b.plate:''),W/2+20,300);info('Прибыла в Бишкек',b.dateArrived?dmy(b.dateArrived).replace(/\.(\d\d)$/,'.20$1'):'—',W/2+20,390);
+  info('Машина',b.none?'Без машины':'№ '+(b.number||'')+(b.plate?' · '+b.plate:''),W/2+20,300);info('Прибыла в Бишкек',b.dateArrived?dmy(b.dateArrived).replace(/\.(\d\d)$/,'.20$1'):'—',W/2+20,390);
   const cols=[[M,'№',50,'l'],[M+56,'Наименование',380,'l'],[M+446,'Трек / накладная',230,'l'],[M+760,'Мест',80,'r'],[M+870,'Кг',100,'r'],[M+960,'$/кг',80,'r'],[W-M,'Сумма $',150,'r']];
   let y=490;x.fillStyle='#F4F7F8';x.fillRect(M-10,y-34,W-2*M+20,50);x.font=F(700,21);x.fillStyle=mut;
   cols.forEach(([cx,t,w,al])=>{x.textAlign=al==='r'?'right':'left';x.fillText(t,cx,y);});y+=56;
@@ -1027,10 +1031,11 @@ function drawRcpt(d,rows,pi,pn,startIdx){
   return cv;}
 function rcptCanvases(list){const out=[];list.forEach(d=>{const pages=rcptPages(d);let idx=0;pages.forEach((rows,pi)=>{out.push(drawRcpt(d,rows,pi,pages.length,idx));idx+=rows.length;});});return out;}
 function rcptOpen(bid,key){
-  const batchesFor=key?S.X.blist.filter(b=>b.ships.some(s=>ck(s.client)===key&&!s.own)):S.X.blist.filter(b=>b.ships.some(s=>!s.own));
+  const nb=noBatch();const pool=nb?[...S.X.blist,nb]:S.X.blist;
+  const batchesFor=key?pool.filter(b=>b.ships.some(s=>ck(s.client)===key&&!s.own)):pool.filter(b=>b.ships.some(s=>!s.own));
   if(!batchesFor.length){toast('Нет грузов для квитанции','err');return;}
   if(!bid||!batchesFor.some(b=>b.id===bid))bid=(batchesFor.find(b=>b.cnt[2]||b.cnt[3])||batchesFor[0]).id;
-  openModal({title:'Квитанция',wide:true,body:`<div class="fgrid"><div class="f"><label for="r-b">Машина</label><select id="r-b">${batchesFor.map(b=>`<option value="${esc(b.id)}"${b.id===bid?' selected':''}>${esc(bName(b.id))}${b.plate?' · '+esc(b.plate):''}${b.dateArrived?' · прибыла '+dmy(b.dateArrived):''}</option>`).join('')}</select></div>
+  openModal({title:'Квитанция',wide:true,body:`<div class="fgrid"><div class="f"><label for="r-b">Машина</label><select id="r-b">${batchesFor.map(b=>`<option value="${esc(b.id)}"${b.id===bid?' selected':''}>${esc(b.none?'Без машины':bName(b.id))}${b.plate?' · '+esc(b.plate):''}${b.dateArrived?' · прибыла '+dmy(b.dateArrived):''}</option>`).join('')}</select></div>
     <div class="f"><label for="r-c">Клиент</label><select id="r-c"></select></div></div>
     <p class="note" id="r-info" style="margin:0"></p><div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff"><img id="r-img" alt="Квитанция" style="width:100%;display:block"></div>`,
     foot:`<button class="btn" data-act="closeModal">Закрыть</button><button class="btn" id="r-png">Картинка для WhatsApp</button><button class="btn primary" id="r-pdf">${ic('down')}PDF для печати</button>`,
@@ -1038,7 +1043,7 @@ function rcptOpen(bid,key){
       const draw=async()=>{try{await document.fonts.ready;}catch(e){}const L=rcptData($('#r-b',m).value,$('#r-c',m).value||null);cvs=rcptCanvases(L);
         $('#r-img',m).src=cvs.length?cvs[0].toDataURL('image/jpeg',.85):'';$('#r-info',m).textContent=L.length+(L.length===1?' клиент':' клиентов')+' · '+cvs.length+' стр. Распечатайте PDF или отправьте картинку клиенту.';$('#r-png',m).style.display=L.length===1?'':'none';};
       $('#r-b',m).onchange=()=>{fillC();draw();};$('#r-c',m).onchange=draw;fillC();draw();
-      const fname=()=>{const b=S.X.batches.get($('#r-b',m).value);const c=$('#r-c',m).value;return 'kvitanciya-'+(b?b.number:'')+(c?'-'+c.replace(/[^A-Z0-9-]/gi,''):'-vse')+'-'+today();};
+      const fname=()=>{const b=rcptBatchObj($('#r-b',m).value);const c=$('#r-c',m).value;return 'kvitanciya-'+(b?(b.none?'bez-mashiny':b.number):'')+(c?'-'+c.replace(/[^A-Z0-9-]/gi,''):'-vse')+'-'+today();};
       $('#r-pdf',m).onclick=async()=>{if(!window.jspdf){toast('Модуль PDF не загрузился. Обновите страницу.','err');return;}if(!S.dl){toast('Скачивание недоступно в этом окне.','err');return;}
         const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});cvs.forEach((cv,i)=>{if(i)doc.addPage();doc.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);});
         try{await S.dl.save({filename:fname()+'.pdf',data:doc.output('blob')});toast('PDF сохранён. Откройте его и распечатайте.');}catch(e){if(e&&e.code!=='declined')toast('Не удалось скачать: '+(e.message||e.code),'err');}};
