@@ -385,6 +385,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const P=()=>PERM[S.role]||PERM.manager;
 function toUsd(a,cur,fx){a=num(a);if(cur==='kgs')return a/(num(fx)||S.set.usdKgs);if(cur==='cny')return a/(num(fx)||S.set.cnyUsd);return a;}
 function fxFor(cur){return cur==='kgs'?S.set.usdKgs:cur==='cny'?S.set.cnyUsd:1;}
+/* Ставка клиента: личная из карточки, иначе общая из Настроек */
+function clientRate(code){const k=ck(code);const c=k?S.d.clients.find(x=>ck(x.code)===k):null;const r=c?num(c.rate):0;return r>0?r:S.set.rate;}
 function curAmt(a,cur){return cur==='usd'?money(a):nf(a,0,2)+' '+CUR[cur];}
 function range(p){const t=today();switch(p){case'today':return[t,t];case'yesterday':{const y=addDays(t,-1);return[y,y];}case'7d':return[addDays(t,-6),t];case'month':return[t.slice(0,8)+'01',t];case'year':return[t.slice(0,5)+'01-01',t];default:return['0000-00-00','9999-99-99'];}}
 const inR=(d,[a,b])=>!!d&&d>=a&&d<=b;
@@ -720,7 +722,10 @@ function shipForm(s){
       ${!isNew&&s.id&&S.X.byId.get(s.id)?`<div class="kv"><span>Оплата: ${payBadge(S.X.byId.get(s.id))||'—'}</span>${s.createdBy?`<span>Добавил <b data-uid="${esc(s.createdBy)}">…</b></span>`:''}</div>`:''}`,
     foot:`${!isNew?'<button class="btn danger sp" data-act="shipDel">Удалить</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="shipSave">Сохранить</button>`,
     onMount(m){m._ship=isNew?null:s;let sumTouched=!isNew&&Math.abs(num(s.sumUsd)-r2(num(s.kg)*num(s.rate)))>0.009;
+      let rateTouched=!isNew;
       const calc=e=>{if(e&&e.target&&e.target.id==='s-sum')sumTouched=$('#s-sum',m).value!=='';
+        if(e&&e.target&&e.target.id==='s-rate')rateTouched=true;
+        if(e&&e.target&&e.target.id==='s-client'&&!rateTouched){$('#s-rate',m).value=clientRate($('#s-client',m).value);if(!sumTouched)$('#s-sum',m).value=r2(num($('#s-kg',m).value)*num($('#s-rate',m).value))||'';}
         if(!sumTouched&&(!e||['s-kg','s-rate'].includes(e.target&&e.target.id)||!e.target))$('#s-sum',m).value=r2(num($('#s-kg',m).value)*num($('#s-rate',m).value))||'';
         const sum=num($('#s-sum',m).value)||r2(num($('#s-kg',m).value)*num($('#s-rate',m).value));const cny=num($('#s-cny',m).value),cr=num($('#s-cnyRate',m).value);
         $('#s-tot',m).textContent=money(sum+(cny&&cr?cny/cr:0));$('#s-tot2',m).textContent=money(sum)+(cny?' + ¥'+nf(cny,0,2):'')+' · ≈ '+som((sum+(cny&&cr?cny/cr:0))*S.set.usdKgs);};
@@ -808,18 +813,23 @@ function clientForm(c,presetCode){const isNew=!c;c=c||{code:presetCode||''};
     <div class="f"><label for="c-name">Имя</label><input id="c-name" value="${esc(c.name||'')}"></div>
     <div class="f"><label for="c-phone">Телефон</label><input id="c-phone" type="tel" value="${esc(c.phone||'')}" placeholder="+996 …"></div>
     <div class="f"><label for="c-wa">WhatsApp</label><input id="c-wa" type="tel" value="${esc(c.whatsapp||'')}" placeholder="+996 …"></div>
-    <div class="f full"><label for="c-note">Комментарий</label><input id="c-note" value="${esc(c.note||'')}"></div>
+    <div class="f"><label for="c-rate">Личная ставка, $/кг</label><input id="c-rate" inputmode="decimal" value="${num(c.rate)>0?esc(String(c.rate).replace('.',',')):''}" placeholder="общая: ${nf(S.set.rate,2)}"></div>
+    <div class="f"><label for="c-note">Комментарий</label><input id="c-note" value="${esc(c.note||'')}"></div>
     <div class="f full"><label style="display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="c-own" style="width:20px;height:20px;min-height:0;accent-color:var(--accent)"${c.own?' checked':''}> Свои грузы: списываются по себестоимости, долг не начисляется</label></div></div>`,
     foot:`${!isNew&&S.role==='director'?'<button class="btn danger sp" data-act="clientDel">Удалить карточку</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="clientSave">Сохранить</button>`,
     onMount(m){m._client=isNew?null:c;}});}
 async function clientSave(btn){const m=btn.closest('.modal');const old=m._client;const g=id=>$('#'+id,m).value.trim();const code=g('c-code');
   if(!code){toast('Укажите код клиента','err');return;}
   const dup=S.d.clients.find(x=>ck(x.code)===ck(code)&&(!old||x.id!==old.id));if(dup){toast('Клиент с кодом '+code+' уже есть','err');return;}
-  const doc={code,name:g('c-name'),phone:g('c-phone'),whatsapp:g('c-wa'),note:g('c-note'),own:$('#c-own',m).checked,updatedAt:Date.now(),createdAt:old&&old.createdAt||Date.now()};
+  const newRate=num(g('c-rate'));
+  const doc={code,name:g('c-name'),phone:g('c-phone'),whatsapp:g('c-wa'),note:g('c-note'),rate:newRate>0?newRate:0,own:$('#c-own',m).checked,updatedAt:Date.now(),createdAt:old&&old.createdAt||Date.now()};
   btn.disabled=true;const ref=old?S.db.doc('clients/'+old.id):S.db.collection('clients').doc();
   if(old&&ck(old.code)!==ck(code)){const rel=S.d.shipments.filter(s=>ck(s.client)===ck(old.code));
     if(rel.length&&await confirmBox('Переименовать код у '+rel.length+' грузов клиента тоже?','Да, переименовать'))await runMany(rel.map(s=>s.id),id=>{const d=shipDoc(id);d.client=code;return S.db.doc('shipments/'+id).set(d);},'Код в грузах');}
-  if(await W(()=>ref.set(doc),'Клиент сохранён'))closeModal(m);else btn.disabled=false;}
+  if(!await W(()=>ref.set(doc),'Клиент сохранён')){btn.disabled=false;return;}
+  closeModal(m);
+  if(!doc.own&&num(old&&old.rate)!==doc.rate){const eff=doc.rate>0?doc.rate:S.set.rate;const rel2=S.d.shipments.filter(s=>ck(s.client)===ck(code)&&Math.abs(num(s.rate)-eff)>0.0001);
+    if(rel2.length&&await confirmBox('Пересчитать '+rel2.length+' грузов клиента '+code+' по ставке $'+nf(eff,2)+'/кг?','Пересчитать'))await runMany(rel2.map(s=>s.id),id=>{const d=shipDoc(id);if(!d)return;d.rate=eff;d.sumUsd=r2(num(d.kg)*eff);d.updatedAt=Date.now();return S.db.doc('shipments/'+id).set(d);},'Ставка в грузах');}}
 function waLink(num,text){const d=String(num||'').replace(/\D/g,'');if(!d)return'';return 'https://wa.me/'+d+(text?'?text='+encodeURIComponent(text):'');}
 function clientOpen(key){openModal({title:'Клиент',wide:true,body:'',refresh:m=>clientRender(m,key),onMount:m=>{m._ck=key;clientRender(m,key);}});}
 function clientRender(m,key){const c=S.X.clients.get(key);if(!c){closeModal(m);return;}const card=c.card||{};
@@ -827,7 +837,7 @@ function clientRender(m,key){const c=S.X.clients.get(key);if(!c){closeModal(m);r
   const unpaidShips=c.ships.filter(s=>s.due>0);
   const remind=`Здравствуйте${card.name?', '+card.name:''}! Jetigen Cargo: за грузы (${c.code}) к оплате ${money(c.debt)} (≈ ${som(c.debt*S.set.usdKgs)}).`+(unpaidShips.length?'\n'+unpaidShips.slice(0,15).map(s=>`• ${s.track||'—'}: ${kgf(s.kg)} кг, ${money(s.due)}`).join('\n'):'');
   const wa=waLink(card.whatsapp||card.phone,c.debt>0.009?remind:'');
-  $('.mbody',m).innerHTML=`<div class="kv">${card.phone?`<span>Телефон <b>${esc(card.phone)}</b></span>`:''}${card.whatsapp?`<span>WhatsApp <b>${esc(card.whatsapp)}</b></span>`:''}${card.note?`<span>${esc(card.note)}</span>`:''}${!c.card?'<span>Карточки нет: клиент найден по коду в грузах.</span>':''}</div>
+  $('.mbody',m).innerHTML=`<div class="kv">${c.own?'':`<span>Ставка <b>$${nf(clientRate(c.code),2)}/кг</b>${num(card.rate)>0?' · личная':' · общая'}</span>`}${card.phone?`<span>Телефон <b>${esc(card.phone)}</b></span>`:''}${card.whatsapp?`<span>WhatsApp <b>${esc(card.whatsapp)}</b></span>`:''}${card.note?`<span>${esc(card.note)}</span>`:''}${!c.card?'<span>Карточки нет: клиент найден по коду в грузах.</span>':''}</div>
    <div class="tiles"><div class="tile"><small>Грузов</small><b>${c.ships.length}</b><em>${nf(c.places,0,0)} мест</em></div><div class="tile"><small>Вес</small><b>${kgf(c.kg)} кг</b></div><div class="tile"><small>Начислено</small><b>${money(c.billed)}</b></div><div class="tile good"><small>Оплачено</small><b>${money(c.paid)}</b></div>
     ${c.own?'<div class="tile hi"><small>Свои грузы</small><b>'+money(c.billed)+'</b><em>себестоимость, без долга</em></div>':''}<div class="tile ${c.debt>0.009?'bad':'good'}${c.own?'':' hi'}"><small>${c.debt<-0.009?'Аванс':'Долг'}</small><b>${money(Math.abs(c.debt))}</b><em>≈ ${som(Math.abs(c.debt)*S.set.usdKgs)}</em></div></div>
    <div class="frow">${P().pay?`<button class="btn primary" data-act="payNewFor" data-k="${esc(key)}">${ic('plus')}Принять оплату</button>`:''}${c.own?'':`<button class="btn" data-act="rcptClient" data-k="${esc(key)}">Квитанция</button><button class="btn" data-act="linkClient" data-k="${esc(key)}">${linkFor(c.code)?'Ссылка для клиента':'Создать ссылку для клиента'}</button>`}${wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">${c.debt>0.009?'Напомнить в WhatsApp':'Написать в WhatsApp'}</a>`:''}<button class="btn" data-act="clientEdit">${c.card?'Изменить карточку':'Создать карточку'}</button></div>
@@ -898,7 +908,7 @@ function parseSheet(rows){
     if(!track&&!client&&!name)continue;if(/^(итог|всего|total)/i.test(track+client+name))continue;
     const kg=num(g('kg'));let rate=num(g('rate'));let sum=num(g('sum'));const places=num(g('places'));const cny=num(g('cny'));const vol=num(g('vol'));
     if(!kg&&!places&&!sum&&!track)continue;
-    if(!rate)rate=kg&&sum?r2(sum/kg):S.set.rate;if(!sum)sum=r2(kg*rate);
+    if(!rate)rate=kg&&sum?r2(sum/kg):clientRate(client);if(!sum)sum=r2(kg*rate);
     const extra=[str(g('company'))&&('Компания: '+str(g('company'))),str(g('phone'))&&('Тел.: '+str(g('phone')))].filter(Boolean).join(' · ');
     out.push({track,client,name,places,kg,vol,rate,sumUsd:r2(sum),cny,note:extra});}
   return{hdr,map,out};}
@@ -922,7 +932,7 @@ async function importFile(file){
       <div class="f"><label for="is-st-${si}">Статус</label><select id="is-st-${si}">${ST.map((x,i)=>`<option value="${i}"${i===(truck?1:0)?' selected':''}>${esc(x.l)}</option>`).join('')}</select></div></div>
      <p class="note" style="margin:0">Колонки: ${s.hdr<0?'заголовок не найден, порядок по умолчанию':Object.entries(s.map).map(([k,v])=>names[k]+' → '+XLSX.utils.encode_col(v)).join(', ')}</p></div>`;}).join('');
   openModal({title:'Импорт: '+file.name,wide:true,body:`<div class="tiles"><div class="tile hi"><small>Листов / строк</small><b>${sheets.length} / ${all.length}</b></div><div class="tile"><small>Кг</small><b>${kgf(tot.k)}</b></div><div class="tile"><small>Мест</small><b>${nf(tot.p,0,0)}</b></div>${tot.v?`<div class="tile"><small>Объём</small><b>${nf(tot.v,0,2)} м³</b></div>`:''}<div class="tile"><small>Сумма по ставке</small><b>${money(tot.u)}</b></div></div>
-    <p class="note" style="margin:0">Где в файле нет цены, сумма считается как кг × $${nf(S.set.rate,2)}. Пустой код клиента можно заполнить потом в карточке груза.</p>
+    <p class="note" style="margin:0">Где в файле нет цены, сумма считается как кг × ставка клиента (личная из карточки, иначе общая $${nf(S.set.rate,2)}). Пустой код клиента можно заполнить потом в карточке груза.</p>
     <div class="fgrid"><div class="f full"><label>Склад отправки</label>${seg('i-wh',Object.entries(WH),'yiwu')}</div>
      <div class="f"><label for="i-date">Дата приёма</label><input id="i-date" type="date" value="${today()}"></div>
      <div class="f"><label for="i-cr">Курс: $1 = … ¥</label><input id="i-cr" inputmode="decimal" value="${S.set.cnyUsd}"></div>
