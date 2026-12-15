@@ -4,38 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jetigen Cargo — трекинг груза</title>
-<meta name="theme-color" content="#0D3A48">
+<meta name="theme-color" content="#171210">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* One column, phone first: brand band with search, result card, trucks on the road, contact footer. Petrol ink + road-marking amber. */
+/* One column, phone first: brand band, client card, trucks on the road, contact footer.
+   Стиль как на jetigencargo.kg: тёплый тёмный фон, красный акцент, Unbounded + Golos Text. */
 :root{
-  --bg:#EDF1F2; --surface:#FFFFFF; --surface-2:#F4F7F8; --ink:#0E1E26; --muted:#5B6C75; --line:#D9E1E4;
-  --brand:#0D3A48; --brand-ink:#FFFFFF; --accent:#F0A00A; --accent-ink:#1C1300; --accent-soft:#FDF1D8;
-  --st0:#5F7280; --st0-bg:#E9EEF1; --st1:#1D5FD6; --st1-bg:#E3ECFC; --st2:#7A3FE0; --st2-bg:#EFE7FD; --st3:#138A47; --st3-bg:#E0F4E8;
-  --danger:#D12D2D; --danger-bg:#FDE8E8;
-  --font-display:"Unbounded","Manrope",system-ui,sans-serif;
-  --font-body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bg:#171210; --surface:#221b18; --surface-2:#2a2320; --ink:#f7f4f1; --muted:rgba(247,244,241,.64); --line:rgba(255,255,255,.12);
+  --brand:#1c1613; --brand-ink:#f7f4f1; --accent:#e3000f; --accent-ink:#ffffff; --accent-soft:rgba(227,0,15,.24);
+  --accent-2:#ff4d5e; --star:#ffb300; --cta:linear-gradient(#ff2436 0,#e3000f 60%,#b8000c 100%);
+  --st0:#cdc5bf; --st0-bg:rgba(255,255,255,.09); --st1:#ffc94d; --st1-bg:rgba(255,179,0,.15); --st2:#9cc0ff; --st2-bg:rgba(110,160,255,.17); --st3:#6ddc9a; --st3-bg:rgba(60,200,120,.15);
+  --danger:#ff5c6b; --danger-bg:rgba(227,0,15,.18);
+  --font-display:"Unbounded","Golos Text",system-ui,sans-serif;
+  --font-body:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0A1418; --surface:#101E24; --surface-2:#15262D; --ink:#E5EEF1; --muted:#8DA2AB; --line:#21353D;
-    --brand:#0F2F3A; --brand-ink:#E5EEF1; --accent:#F5B23A; --accent-ink:#1C1300; --accent-soft:#3A2C10;
-    --st0:#A3B3BC; --st0-bg:#1C2D35; --st1:#78A6FF; --st1-bg:#152A4A; --st2:#B795FF; --st2-bg:#2A1F48; --st3:#4FD08A; --st3-bg:#123526;
-    --danger:#FF6B6B; --danger-bg:#3A1717; color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0A1418; --surface:#101E24; --surface-2:#15262D; --ink:#E5EEF1; --muted:#8DA2AB; --line:#21353D;
-  --brand:#0F2F3A; --brand-ink:#E5EEF1; --accent:#F5B23A; --accent-ink:#1C1300; --accent-soft:#3A2C10;
-  --st0:#A3B3BC; --st0-bg:#1C2D35; --st1:#78A6FF; --st1-bg:#152A4A; --st2:#B795FF; --st2-bg:#2A1F48; --st3:#4FD08A; --st3-bg:#123526;
-  --danger:#FF6B6B; --danger-bg:#3A1717; color-scheme:dark;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
@@ -122,6 +110,29 @@ main{display:flex;flex-direction:column;gap:22px;padding:22px 0 40px}
 .mini h3{font-family:var(--font-display);font-weight:600;font-size:16px}
 footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:10px}
 footer a{color:var(--ink);font-weight:700}
+/* Brand skin (jetigencargo.kg) */
+body{background:radial-gradient(900px 440px at 85% -150px,rgba(227,0,15,.22),transparent 70%),radial-gradient(700px 400px at -10% 105%,rgba(255,179,0,.05),transparent 70%),var(--bg);background-attachment:fixed}
+b,strong{font-weight:600}
+.hero{background:transparent}
+.brand img{height:46px;width:auto;display:block;margin-left:-4px}
+.hero h1{font-weight:600;letter-spacing:-.015em}
+.road{height:2px;bottom:26px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:none;opacity:.9}
+.search{border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.4)}
+.srow input{border-radius:999px}
+.btn{border-radius:999px;background:var(--cta);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.28),0 10px 24px -10px rgba(227,0,15,.75)}
+.code-big,.sum .code{background:rgba(255,179,0,.16);color:#ffd27a;border:1px solid rgba(255,179,0,.35);border-radius:12px}
+.card{border-radius:22px}
+.sum{background:linear-gradient(135deg,rgba(227,0,15,.3),rgba(227,0,15,.08));border-color:rgba(255,77,94,.35)}
+.pill{font-weight:600}
+.sec{font-weight:700}
+.it .n{font-weight:600}
+.it .q{font-weight:700}
+.route .fill{background:linear-gradient(90deg,#ff2436,#e3000f)}
+.route .dot.on{box-shadow:0 0 0 4px rgba(227,0,15,.2)}
+.route .trk{color:var(--star)}
+.wa{border-radius:999px;font-weight:600}
+.hint button{color:var(--accent-2)}
+
 @media (max-width:420px){.srow{flex-direction:column}.btn{width:100%}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -132,7 +143,7 @@ details.old{margin-top:4px}details.old summary{cursor:pointer;font-weight:700;co
 <body>
 <header class="hero">
   <div class="wrap">
-    <div class="brand"><b>JETIGEN CARGO</b><span>Иу → Бишкек · только фуры</span></div>
+    <div class="brand"><img src="https://jetigencargo.kg/assets/logo.webp" alt="Jetigen Cargo" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'JETIGEN CARGO'}))"><span>Иу → Бишкек · только фуры</span></div>
     <h1>Где мой груз?</h1>
     <p>Здесь видны только ваши грузы: в какой машине они едут и на каком этапе машина.</p>
   </div>

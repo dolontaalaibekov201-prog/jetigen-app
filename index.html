@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jetigen Cargo CRM</title>
-<meta name="theme-color" content="#0D3A48">
+<meta name="theme-color" content="#171210">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,37 +13,22 @@
 <meta name="apple-mobile-web-app-title" content="Jetigen CRM">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout: sidebar on desktop, bottom tab bar on phone; content = toolbar + live list. Road-marking amber on petrol ink. */
+/* Layout: sidebar on desktop, bottom tab bar on phone; content = toolbar + live list.
+   Стиль как на jetigencargo.kg: тёплый тёмный фон, красный акцент, «стеклянные» панели, кнопки-пилюли, Unbounded + Golos Text. */
 :root{
-  --bg:#EDF1F2; --surface:#FFFFFF; --surface-2:#F5F8F8; --ink:#0E1E26; --muted:#5B6C75; --line:#D9E1E4;
-  --brand:#0D3A48; --brand-ink:#FFFFFF; --accent:#F0A00A; --accent-ink:#1C1300; --accent-soft:#FDF1D8;
-  --st0:#5F7280; --st0-bg:#E9EEF1; --st1:#1D5FD6; --st1-bg:#E3ECFC; --st2:#7A3FE0; --st2-bg:#EFE7FD; --st3:#138A47; --st3-bg:#E0F4E8;
-  --danger:#D12D2D; --danger-bg:#FDE8E8; --warn:#B86A00; --warn-bg:#FFF1DA; --ok:#138A47;
-  --shadow:0 1px 2px rgba(14,30,38,.06),0 8px 24px rgba(14,30,38,.06);
-  --font-display:"Unbounded","Manrope",system-ui,sans-serif;
-  --font-body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bg:#171210; --surface:#221b18; --surface-2:#2a2320; --ink:#f7f4f1; --muted:rgba(247,244,241,.64); --line:rgba(255,255,255,.12);
+  --brand:#1c1613; --brand-ink:#f7f4f1; --accent:#e3000f; --accent-ink:#ffffff; --accent-soft:rgba(227,0,15,.24);
+  --accent-2:#ff4d5e; --star:#ffb300; --rev:#ffb300; --glass-2:rgba(255,255,255,.09);
+  --cta:linear-gradient(#ff2436 0,#e3000f 60%,#b8000c 100%);
+  --st0:#cdc5bf; --st0-bg:rgba(255,255,255,.09); --st1:#ffc94d; --st1-bg:rgba(255,179,0,.15); --st2:#9cc0ff; --st2-bg:rgba(110,160,255,.17); --st3:#6ddc9a; --st3-bg:rgba(60,200,120,.15);
+  --danger:#ff5c6b; --danger-bg:rgba(227,0,15,.18); --warn:#ffb300; --warn-bg:rgba(255,179,0,.14); --ok:#6ddc9a;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 14px 34px rgba(0,0,0,.35);
+  --font-display:"Unbounded","Golos Text",system-ui,sans-serif;
+  --font-body:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-  --r:14px;
-  color-scheme:light;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0A1418; --surface:#101E24; --surface-2:#15262D; --ink:#E5EEF1; --muted:#8DA2AB; --line:#21353D;
-    --brand:#0F2F3A; --brand-ink:#E5EEF1; --accent:#F5B23A; --accent-ink:#1C1300; --accent-soft:#3A2C10;
-    --st0:#A3B3BC; --st0-bg:#1C2D35; --st1:#78A6FF; --st1-bg:#152A4A; --st2:#B795FF; --st2-bg:#2A1F48; --st3:#4FD08A; --st3-bg:#123526;
-    --danger:#FF6B6B; --danger-bg:#3A1717; --warn:#F5B23A; --warn-bg:#3A2C10; --ok:#4FD08A;
-    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0A1418; --surface:#101E24; --surface-2:#15262D; --ink:#E5EEF1; --muted:#8DA2AB; --line:#21353D;
-  --brand:#0F2F3A; --brand-ink:#E5EEF1; --accent:#F5B23A; --accent-ink:#1C1300; --accent-soft:#3A2C10;
-  --st0:#A3B3BC; --st0-bg:#1C2D35; --st1:#78A6FF; --st1-bg:#152A4A; --st2:#B795FF; --st2-bg:#2A1F48; --st3:#4FD08A; --st3-bg:#123526;
-  --danger:#FF6B6B; --danger-bg:#3A1717; --warn:#F5B23A; --warn-bg:#3A2C10; --ok:#4FD08A;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+  --r:20px;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -172,7 +157,7 @@ a{color:var(--st1)}
 .chart{width:100%;height:auto;display:block}
 .chart text{fill:var(--muted);font-size:11px;font-family:var(--font-body)}
 .chart .g{stroke:var(--line);stroke-width:1}
-.chart .rv{fill:var(--accent)} .chart .ex{fill:var(--danger);opacity:.75}
+.chart .rv{fill:var(--rev)} .chart .ex{fill:var(--danger);opacity:.75}
 .chart rect{transition:opacity .2s}
 .chart rect:hover{opacity:.7}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);align-items:center;flex-wrap:wrap}
@@ -245,6 +230,55 @@ a{color:var(--st1)}
 .sk{height:64px;border-radius:12px;background:linear-gradient(90deg,var(--surface) 0,var(--surface-2) 50%,var(--surface) 100%);background-size:200% 100%;animation:sh 1.2s infinite}
 @keyframes sh{to{background-position:-200% 0}}
 
+/* Brand skin (jetigencargo.kg) */
+body{background:radial-gradient(900px 420px at 88% -140px,rgba(227,0,15,.17),transparent 70%),radial-gradient(700px 400px at -8% 108%,rgba(255,179,0,.05),transparent 70%),var(--bg);background-attachment:fixed}
+a{color:var(--accent-2)}
+b,strong{font-weight:600}
+.tile b,.big,.ship .c-sum,.total b,.mhead h2,.bulk .cnt{font-weight:700}
+.side{background:linear-gradient(180deg,#1c1613,#120e0c);border-right:1px solid var(--line)}
+.logo img{width:156px;height:auto;display:block;margin-left:-4px}
+.road{height:2px;background:linear-gradient(90deg,var(--accent),transparent);opacity:1}
+.nav a{border-radius:999px;padding:10px 14px;font-weight:500}
+.nav a.on{background:var(--glass-2);box-shadow:inset 0 0 0 1px var(--line);color:#fff;font-weight:600}
+.nav a.on svg{color:var(--accent-2)}
+.top h1{letter-spacing:-.01em}
+.btn{border-radius:999px;font-weight:600}
+.btn.sm{border-radius:999px}
+.btn.primary{background:var(--cta);border-color:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.28),0 10px 24px -10px rgba(227,0,15,.75)}
+.btn.primary:hover{filter:brightness(1.07);border-color:transparent}
+.btn.dark{background:var(--surface-2);border-color:var(--line)}
+.btn.on{background:var(--cta);border-color:transparent;color:#fff}
+.btn.danger{border-color:rgba(255,92,107,.35)}
+.search{border-radius:999px;padding:0 16px}
+.sel{border-radius:999px;padding:0 14px}
+.sel option,.f select option{background:#221b18;color:var(--ink)}
+.chip{font-weight:600}
+.chip.on{background:var(--cta);border-color:transparent;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.chip.alert{border-color:rgba(255,92,107,.45)}
+.chip.alert.on{background:var(--danger-bg);border-color:var(--danger);color:var(--danger);box-shadow:none}
+.row{border-radius:18px}
+.row:hover{border-color:rgba(255,255,255,.22)}
+.tile.hi{background:linear-gradient(135deg,#e3000f,#a3000b);border-color:transparent;color:#fff}
+.tile small,.sec-title{letter-spacing:.06em}
+.code{background:rgba(255,179,0,.14);color:#ffd27a;border-radius:8px}
+.tag{border-radius:8px}
+.pill,.pay{font-weight:700}
+.pay{border-radius:999px}
+.total{background:var(--surface-2);border:1px solid var(--line);border-radius:18px}
+.mwrap{background:rgba(10,7,6,.62);backdrop-filter:blur(6px)}
+.modal{border:1px solid var(--line);border-radius:26px}
+.x{border-radius:999px}
+.f input,.f select,.f textarea{border-radius:14px;background:rgba(255,255,255,.045)}
+.seg,.seg button{border-radius:999px}
+.seg button.on{background:var(--cta);color:#fff;box-shadow:none}
+.codebig{border-style:solid;border-width:1px;border-radius:18px}
+.bulk{background:#2a2320;color:var(--ink);border:1px solid rgba(255,255,255,.22);border-radius:22px}
+.toast{background:#2a2320;color:var(--ink);border:1px solid rgba(255,255,255,.22);border-radius:16px}
+.gate{background:radial-gradient(820px 440px at 50% -90px,rgba(227,0,15,.24),transparent 70%),var(--bg)}
+.gate .card{border-radius:26px}
+.gate .road{margin:-4px 0 2px}
+.glogo{width:170px;height:auto;display:block;margin-left:-4px}
+
 @media (min-width:980px){
   .ship{grid-template-columns:auto minmax(150px,1.5fr) minmax(130px,1.1fr) minmax(110px,1fr) minmax(110px,.9fr) minmax(150px,auto);grid-template-areas:"ck track client nums sum st";gap:4px 10px}
   .ship .c-st{flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:wrap}
@@ -268,6 +302,7 @@ a{color:var(--st1)}
   .mfoot .btn{flex:1}
   .grid2{grid-template-columns:1fr}
   .rates{display:none}
+  .ship .c-client .wh{display:none}
 }
 @media (max-width:420px){
   .fgrid{grid-template-columns:1fr 1fr}
@@ -280,7 +315,7 @@ a{color:var(--st1)}
 </style>
 </head>
 <body>
-<div id="root"><div class="gate"><div class="card"><div class="road"></div><h1>Jetigen Cargo</h1><div style="display:flex;gap:12px;align-items:center"><div class="spin"></div><span class="muted">Подключаемся к базе…</span></div></div></div></div>
+<div id="root"><div class="gate"><div class="card"><img class="glogo" src="https://jetigencargo.kg/assets/logo.webp" alt="Jetigen Cargo" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'Jetigen Cargo'}))"><div class="road"></div><div style="display:flex;gap:12px;align-items:center"><div class="spin"></div><span class="muted">Подключаемся к базе…</span></div></div></div></div>
 <div id="modals"></div>
 <div id="toasts" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -434,7 +469,7 @@ function decideRole(){
 function renderShell(){
   const vs=P().views;
   $('#root').innerHTML=`<div class="app">
-   <aside class="side"><div class="logo"><b>JETIGEN CARGO</b><span>Иу · Кашгар → Бишкек</span><div class="road"></div></div>
+   <aside class="side"><div class="logo"><img src="https://jetigencargo.kg/assets/logo.webp" alt="Jetigen Cargo" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'JETIGEN CARGO'}))"><span>Иу · Кашгар → Бишкек</span><div class="road"></div></div>
     <nav class="nav">${vs.map(v=>`<a href="#${v}" data-v="${v}">${ic(VM[v].i)}<span>${VM[v].t}</span></a>`).join('')}</nav>
     <div class="me"><b id="me-name">${esc((S.me&&S.me.name)||'Вы')}</b><span>${ROLES[S.role]}</span></div></aside>
    <div class="main"><header class="top"><h1 id="vt"></h1><div class="rates" id="rates"></div></header><div id="bn"></div><main id="view"></main></div>
@@ -475,7 +510,7 @@ function shipRow(s,i,opts={}){const hl=s.status===3&&s.pay!=='paid';const picked
   return `<div class="row ship${hl?' hl':''}${picked?' picked':''}" style="--i:${Math.min(i,20)}" data-act="${opts.act||'shipOpen'}" data-id="${esc(s.id)}">
    <div class="ck"><span class="box"></span></div>
    <div class="c-track">${s.name?`<b>${esc(s.name)}</b>`:''}${s.track?`<span class="mono" style="display:block;font-weight:500;font-size:.85em;color:var(--muted)">${esc(s.track)}</span>`:(s.name?'':'<span class="mono">без накладной</span>')}${s.arch?' <span class="tag">архив</span>':''}</div>
-   <div class="c-client"><span class="code">${esc(s.client||'—')}</span><span>${esc(WH[s.wh]||'')}</span>${s.batchId?`<span class="tag">${esc(bName(s.batchId))}</span>`:''}</div>
+   <div class="c-client"><span class="code">${esc(s.client||'—')}</span><span class="wh">${esc(WH[s.wh]||'')}</span>${s.batchId?`<span class="tag">${esc(bName(s.batchId))}</span>`:''}</div>
    <div class="c-nums num"><b>${nf(s.places,0,0)}</b> мест · <b>${kgf(s.kg)}</b> кг</div>
    <div class="c-sum">${money(s.sumUsd)}${s.cny?`<small>+ ¥${nf(s.cny,0,2)} · итого ${money(s.usd)}</small>`:''}</div>
    <div class="c-st">${payBadge(s)}${opts.payBtn&&P().pay&&s.due>0&&!s.own?`<button class="pill st3" data-act="payShip" data-id="${esc(s.id)}" title="Записать оплату этого груза">+ Оплата</button>`:''}${stPill(s,opts.adv!==false&&P().ship)}</div></div>`;}
@@ -621,7 +656,7 @@ V.reports={
       <div class="tile"><small>Вес</small><b>${kgf(R.kg)} кг</b></div>
       <div class="tile"><small>Мест</small><b>${nf(R.places,0,0)}</b></div>
       <div class="tile"><small>Грузов</small><b>${R.cnt}</b></div></div>
-     <div class="card"><div class="line2"><h3 style="margin:0">${R.monthly?'По месяцам':'По дням'}</h3><div class="legend"><span><i style="background:var(--accent)"></i>Выручка</span><span><i style="background:var(--danger)"></i>Расходы</span></div></div>
+     <div class="card"><div class="line2"><h3 style="margin:0">${R.monthly?'По месяцам':'По дням'}</h3><div class="legend"><span><i style="background:var(--rev)"></i>Выручка</span><span><i style="background:var(--danger)"></i>Расходы</span></div></div>
       ${R.buckets.length?chartSVG(R.buckets):''}<div class="note" id="barinfo">Нажмите на столбец, чтобы увидеть сумму.</div></div>
      <div class="grid2">${[['Топ клиентов по кг',R.topKg,'kg'],['Топ клиентов по деньгам',R.topUsd,'usd']].map(([t,L,k])=>{const mx=Math.max(1,...L.map(x=>x[k]));return `<div class="card"><h3>${t}</h3><div class="bars">${L.map(x=>`<div class="bar"><span class="code" style="justify-self:start">${esc(x.code)}</span><div class="t"><i style="width:${100*x[k]/mx}%"></i></div><b class="num">${k==='kg'?kgf(x.kg)+' кг':money(x.usd)}</b></div>`).join('')||'<span class="muted">Нет грузов за период</span>'}</div></div>`;}).join('')}</div>`;
     return h;}};
@@ -1140,7 +1175,7 @@ async function loadLinks(){const {data}=await SB.from('track_links').select('*')
 async function reloadMeta(){try{await Promise.all([loadStaff(),loadInvites(),loadLinks()]);}catch(e){console.warn(e);}schedule();}
 
 /* ---------- auth screens ---------- */
-function gate(inner){$('#root').innerHTML=`<div class="gate"><div class="card"><div class="road"></div><h1>Jetigen Cargo</h1>${inner}</div></div>`;}
+function gate(inner){$('#root').innerHTML=`<div class="gate"><div class="card"><img class="glogo" src="https://jetigencargo.kg/assets/logo.webp" alt="Jetigen Cargo" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'Jetigen Cargo'}))"><div class="road"></div>${inner}</div></div>`;}
 function renderAuth(mode){
   if(mode==='login')gate(`<p class="muted" style="margin:0">Вход для сотрудников</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
     <div class="f"><label for="a-email">Почта</label><input id="a-email" type="email" autocomplete="username" required></div>
