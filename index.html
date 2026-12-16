@@ -340,8 +340,9 @@ const METH={cash:'Наличные',transfer:'Перевод'};
 const EXP_CATS=['Фура','Склад','Растаможка','Грузчики','Аренда','Реклама','Зарплата','Топливо','Связь','Прочее'];
 const ROLES={director:'Директор',accountant:'Бухгалтер',manager:'Менеджер'};
 const PERM={
-  director:{views:['shipments','batches','clients','payments','expenses','reports','config'],ship:1,batch:1,pay:1,payDel:1,shipRate:1,exp:1,rates:1,profit:1},
-  accountant:{views:['payments','clients','expenses','reports','config'],ship:0,batch:0,pay:1,payDel:1,shipRate:0,exp:1,rates:1,profit:1},
+  /* Учёт расходов и прибыли выключен (exp:0, profit:0): CRM только для грузов и оплат. Данные расходов в базе сохранены. */
+  director:{views:['shipments','batches','clients','payments','reports','config'],ship:1,batch:1,pay:1,payDel:1,shipRate:1,exp:0,rates:1,profit:0},
+  accountant:{views:['payments','clients','reports','config'],ship:0,batch:0,pay:1,payDel:1,shipRate:0,exp:0,rates:1,profit:0},
   /* Менеджер: видит все грузы и машины, делает квитанции, принимает оплаты, меняет ставку груза и клиента. Не добавляет и не удаляет. */
   manager:{views:['shipments','batches','clients','payments','config'],ship:0,batch:0,pay:1,payDel:0,shipRate:1,exp:0,rates:0,profit:0}};
 const VM={shipments:{t:'Грузы',i:'box'},batches:{t:'Машины',i:'truck'},clients:{t:'Клиенты',i:'users'},payments:{t:'Оплаты',i:'wallet'},expenses:{t:'Расходы',i:'receipt'},reports:{t:'Отчёты',i:'chart'},config:{t:'Настройки',i:'gear'}};
@@ -627,7 +628,7 @@ V.expenses={
     return h;}};
 
 function report(per){const r=range(per);const X=S.X;
-  const ships=X.ships.filter(s=>inR(s.date,r));const exps=X.exps.concat(truckRows()).filter(e=>inR(e.date,r));const pays=X.pays.filter(p=>inR(p.date,r));
+  const ships=X.ships.filter(s=>inR(s.date,r));const exps=P().exp?X.exps.concat(truckRows()).filter(e=>inR(e.date,r)):[];const pays=X.pays.filter(p=>inR(p.date,r));
   const R={r,ships,exps,pays,rev:0,own:0,kg:0,places:0,cnt:ships.length,exp:0,got:0};
   ships.forEach(s=>{if(s.own)R.own+=s.usd;else R.rev+=s.usd;R.kg+=s.kg;R.places+=s.places;});exps.forEach(e=>R.exp+=e.usd);pays.forEach(p=>R.got+=p.usd);
   R.profit=R.rev-R.exp;R.debt=[...X.clients.values()].reduce((a,c)=>a+Math.max(0,c.debt),0);
@@ -646,7 +647,7 @@ function chartSVG(B){const W=960,H=280,pl=56,pr=8,pt=12,pb=30;const n=Math.max(1
   for(let i=0;i<=4;i++){const v=mx*i/4;g+=`<line class="g" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${short(v)}</text>`;}
   const step=Math.ceil(n/8);let bars='';
   B.forEach((b,i)=>{const x=pl+i*cw;const w1=Math.max(1.5,cw*.5),w2=Math.max(1,cw*.25);
-    bars+=`<rect class="rv" x="${x+cw*.1}" y="${y(b.rev)}" width="${w1}" height="${Math.max(0,H-pb-y(b.rev))}" rx="${Math.min(3,w1/3)}" data-act="barInfo" data-t="${esc(b.label)}: выручка ${money(b.rev)}, расходы ${money(b.exp)}"><title>${esc(b.label)}: выручка ${money(b.rev)}</title></rect>`;
+    bars+=`<rect class="rv" x="${x+cw*.1}" y="${y(b.rev)}" width="${w1}" height="${Math.max(0,H-pb-y(b.rev))}" rx="${Math.min(3,w1/3)}" data-act="barInfo" data-t="${esc(b.label)}: выручка ${money(b.rev)}${b.exp>0?', расходы '+money(b.exp):''}"><title>${esc(b.label)}: выручка ${money(b.rev)}</title></rect>`;
     if(b.exp>0)bars+=`<rect class="ex" x="${x+cw*.1+w1+1}" y="${y(b.exp)}" width="${w2}" height="${Math.max(0,H-pb-y(b.exp))}" rx="${Math.min(2,w2/3)}" data-act="barInfo" data-t="${esc(b.label)}: выручка ${money(b.rev)}, расходы ${money(b.exp)}"><title>${esc(b.label)}: расходы ${money(b.exp)}</title></rect>`;
     if(i%step===0)g+=`<text x="${x+cw/2}" y="${H-10}" text-anchor="middle">${esc(b.label)}</text>`;});
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="График выручки и расходов">${g}${bars}</svg>`;}
@@ -655,15 +656,15 @@ V.reports={
   body(){const R=report(S.f.repPer);
     let h=`<div class="tiles">
       <div class="tile hi"><small>Выручка</small><b>${money(R.rev)}</b><em>по грузам за период · ≈ ${som(R.rev*S.set.usdKgs)}</em></div>
-      <div class="tile"><small>Расходы</small><b>${money(R.exp)}</b><em>вкл. стоимость фур</em></div>
-      <div class="tile ${R.profit>=0?'good':'bad'}"><small>Чистая прибыль</small><b>${money(R.profit)}</b><em>≈ ${som(R.profit*S.set.usdKgs)}</em></div>
+      ${P().profit?`<div class="tile"><small>Расходы</small><b>${money(R.exp)}</b><em>вкл. стоимость фур</em></div>
+      <div class="tile ${R.profit>=0?'good':'bad'}"><small>Чистая прибыль</small><b>${money(R.profit)}</b><em>≈ ${som(R.profit*S.set.usdKgs)}</em></div>`:''}
       <div class="tile"><small>Получено оплат</small><b>${money(R.got)}</b></div>
       ${R.own?`<div class="tile"><small>Свои грузы</small><b>${money(R.own)}</b><em>себестоимость, не в выручке</em></div>`:''}
       <div class="tile bad"><small>Долги клиентов</small><b>${money(R.debt)}</b><em>на сегодня</em></div>
       <div class="tile"><small>Вес</small><b>${kgf(R.kg)} кг</b></div>
       <div class="tile"><small>Мест</small><b>${nf(R.places,0,0)}</b></div>
       <div class="tile"><small>Грузов</small><b>${R.cnt}</b></div></div>
-     <div class="card"><div class="line2"><h3 style="margin:0">${R.monthly?'По месяцам':'По дням'}</h3><div class="legend"><span><i style="background:var(--rev)"></i>Выручка</span><span><i style="background:var(--danger)"></i>Расходы</span></div></div>
+     <div class="card"><div class="line2"><h3 style="margin:0">${R.monthly?'По месяцам':'По дням'}</h3><div class="legend"><span><i style="background:var(--rev)"></i>Выручка</span>${P().exp?'<span><i style="background:var(--danger)"></i>Расходы</span>':''}</div></div>
       ${R.buckets.length?chartSVG(R.buckets):''}<div class="note" id="barinfo">Нажмите на столбец, чтобы увидеть сумму.</div></div>
      <div class="grid2">${[['Топ клиентов по кг',R.topKg,'kg'],['Топ клиентов по деньгам',R.topUsd,'usd']].map(([t,L,k])=>{const mx=Math.max(1,...L.map(x=>x[k]));return `<div class="card"><h3>${t}</h3><div class="bars">${L.map(x=>`<div class="bar"><span class="code" style="justify-self:start">${esc(x.code)}</span><div class="t"><i style="width:${100*x[k]/mx}%"></i></div><b class="num">${k==='kg'?kgf(x.kg)+' кг':money(x.usd)}</b></div>`).join('')||'<span class="muted">Нет грузов за период</span>'}</div></div>`;}).join('')}</div>`;
     return h;}};
@@ -964,7 +965,7 @@ async function exportXlsx(){
   const per=S.f.repPer;const R=report(per);const lab=PER.find(p=>p[0]===per)[1];const prof=P().profit;
   const wb=XLSX.utils.book_new();
   const add=(name,rows)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((_,i)=>({wch:Math.min(40,Math.max(10,...rows.slice(0,200).map(r=>String(r[i]??'').length+2)))}));XLSX.utils.book_append_sheet(wb,ws,name);};
-  add('Сводка',[['Jetigen Cargo — отчёт',''],['Период',lab+(per==='all'?'':' ('+R.r[0]+' — '+R.r[1]+')')],['Выручка, $',r2(R.rev)],['Свои грузы (себестоимость), $',r2(R.own)],['Расходы, $',r2(R.exp)],['Чистая прибыль, $',r2(R.profit)],['Получено оплат, $',r2(R.got)],['Долги клиентов, $',r2(R.debt)],['Кг',r2(R.kg)],['Мест',R.places],['Грузов',R.cnt],['Курс $→сом',S.set.usdKgs],['Курс $→¥',S.set.cnyUsd]]);
+  add('Сводка',[['Jetigen Cargo — отчёт',''],['Период',lab+(per==='all'?'':' ('+R.r[0]+' — '+R.r[1]+')')],['Выручка, $',r2(R.rev)],['Свои грузы (себестоимость), $',r2(R.own)]].concat(prof?[['Расходы, $',r2(R.exp)],['Чистая прибыль, $',r2(R.profit)]]:[]).concat([['Получено оплат, $',r2(R.got)],['Долги клиентов, $',r2(R.debt)],['Кг',r2(R.kg)],['Мест',R.places],['Грузов',R.cnt],['Курс $→сом',S.set.usdKgs],['Курс $→¥',S.set.cnyUsd]]));
   add('Грузы',[['Дата','Трек / накладная','Код клиента','Наименование','Мест','Кг','м³','Ставка $/кг','Сумма $','Юань','Курс ¥','Итого $','Склад','Машина','Статус','Оплата','Долг $']].concat(R.ships.map(s=>[s.date,s.track,s.client,s.name||'',s.places,s.kg,s.vol||'',s.rate,s.sumUsd,s.cny||'',s.cny?s.cnyRate:'',s.usd,WH[s.wh]||'',bName(s.batchId),ST[s.status].s,s.pay==='paid'?'Оплачен':s.pay==='part'?'Частично':'Не оплачен',s.due])));
   add('Оплаты',[['Дата','Код клиента','Сумма','Валюта','Курс','В $','Способ','Комментарий']].concat(R.pays.map(p=>[p.date,p.client,num(p.amount),CUR[p.cur],p.cur==='usd'?'':num(p.fx),p.usd,METH[p.method]||'',p.note||''])));
   if(prof)add('Расходы',[['Дата','Статья','Сумма','Валюта','В $','Машина','Комментарий']].concat(R.exps.map(e=>[e.date,e.category,num(e.amount),CUR[e.cur||'usd'],e.usd,bName(e.batchId),e.note||''])));
@@ -1258,7 +1259,7 @@ function sub(name,ref,fn){const t=setTimeout(()=>{if(!S.loaded[name]){S.stale=tr
     err=>{clearTimeout(t);S.loaded[name]=true;console.warn(name,err);toast(errMsg(err),'err');schedule();});}
 const docs=snap=>snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
 function subscribeData(){if(S.dataSubbed)return;S.dataSubbed=true;
-  const cols=['shipments','batches','clients','payments','archive'];if(P().exp||S.role==='accountant')cols.push('expenses');
+  const cols=['shipments','batches','clients','payments','archive'];if(P().exp)cols.push('expenses');
   for(const c of cols)sub(c,S.db.collection(c),snap=>{S.d[c]=docs(snap);});}
 async function boot(){
   if(!CFG.url||!CFG.anonKey||/YOUR/.test(CFG.url)){fatal('Не заполнены настройки базы',location.protocol==='file:'?'Вы открыли файл с компьютера. Откройте CRM по ссылке: https://dolontaalaibekov201-prog.github.io/jetigen-app/':'Откройте файл config.js и вставьте адрес и ключ проекта Supabase.');return;}
