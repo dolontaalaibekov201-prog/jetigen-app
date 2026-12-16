@@ -339,9 +339,10 @@ const METH={cash:'Наличные',transfer:'Перевод'};
 const EXP_CATS=['Фура','Склад','Растаможка','Грузчики','Аренда','Реклама','Зарплата','Топливо','Связь','Прочее'];
 const ROLES={director:'Директор',accountant:'Бухгалтер',manager:'Менеджер'};
 const PERM={
-  director:{views:['shipments','batches','clients','payments','expenses','reports','config'],ship:1,batch:1,pay:1,exp:1,rates:1,profit:1},
-  accountant:{views:['payments','clients','expenses','reports','config'],ship:0,batch:0,pay:1,exp:1,rates:1,profit:1},
-  manager:{views:['shipments','batches','clients','payments','config'],ship:1,batch:1,pay:1,exp:0,rates:0,profit:0}};
+  director:{views:['shipments','batches','clients','payments','expenses','reports','config'],ship:1,batch:1,pay:1,payDel:1,shipRate:1,exp:1,rates:1,profit:1},
+  accountant:{views:['payments','clients','expenses','reports','config'],ship:0,batch:0,pay:1,payDel:1,shipRate:0,exp:1,rates:1,profit:1},
+  /* Менеджер: видит все грузы и машины, делает квитанции, принимает оплаты, меняет ставку груза и клиента. Не добавляет и не удаляет. */
+  manager:{views:['shipments','batches','clients','payments','config'],ship:0,batch:0,pay:1,payDel:0,shipRate:1,exp:0,rates:0,profit:0}};
 const VM={shipments:{t:'Грузы',i:'box'},batches:{t:'Машины',i:'truck'},clients:{t:'Клиенты',i:'users'},payments:{t:'Оплаты',i:'wallet'},expenses:{t:'Расходы',i:'receipt'},reports:{t:'Отчёты',i:'chart'},config:{t:'Настройки',i:'gear'}};
 const PER=[['today','Сегодня'],['yesterday','Вчера'],['7d','7 дней'],['month','Месяц'],['year','Год'],['all','Всё']];
 const ICON={
@@ -720,8 +721,10 @@ function shipForm(s){
       <div class="f full"><label for="s-note">Комментарий</label><input id="s-note" value="${esc(s.note||'')}"></div></div>
       <div class="total"><span>Итого<br><span id="s-tot2"></span></span><b id="s-tot"></b></div>
       ${!isNew&&s.id&&S.X.byId.get(s.id)?`<div class="kv"><span>Оплата: ${payBadge(S.X.byId.get(s.id))||'—'}</span>${s.createdBy?`<span>Добавил <b data-uid="${esc(s.createdBy)}">…</b></span>`:''}</div>`:''}`,
-    foot:`${!isNew?'<button class="btn danger sp" data-act="shipDel">Удалить</button>':''}${!isNew&&s.id&&!(S.X.byId.get(s.id)||{}).own?'<button class="btn" data-act="rcptShip">Квитанция</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="shipSave">Сохранить</button>`,
-    onMount(m){m._ship=isNew?null:s;let sumTouched=!isNew&&Math.abs(num(s.sumUsd)-r2(num(s.kg)*num(s.rate)))>0.009;
+    foot:`${!isNew&&P().ship?'<button class="btn danger sp" data-act="shipDel">Удалить</button>':''}${!isNew&&s.id&&!(S.X.byId.get(s.id)||{}).own?'<button class="btn" data-act="rcptShip">Квитанция</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="shipSave">Сохранить</button>`,
+    onMount(m){m._ship=isNew?null:s;
+      if(!P().ship){/* только ставка и сумма */$$('input,select,textarea',m).forEach(e=>{if(!['s-rate','s-sum'].includes(e.id))e.disabled=true;});$$('.seg',m).forEach(w=>{w.style.pointerEvents='none';w.style.opacity='.6';});
+        const n=document.createElement('p');n.className='note';n.style.margin='0';n.textContent='Вы можете изменить только ставку и сумму. Остальное меняет директор.';$('.mbody',m).prepend(n);}let sumTouched=!isNew&&Math.abs(num(s.sumUsd)-r2(num(s.kg)*num(s.rate)))>0.009;
       let rateTouched=!isNew;
       const calc=e=>{if(e&&e.target&&e.target.id==='s-sum')sumTouched=$('#s-sum',m).value!=='';
         if(e&&e.target&&e.target.id==='s-rate')rateTouched=true;
@@ -733,6 +736,9 @@ function shipForm(s){
 }
 function shipView(s){openModal({title:'Груз '+(s.track||'')+(s.arch?' (архив)':''),body:`<div class="kv"><span>Клиент <b>${esc(s.client)}</b></span><span>Мест <b>${s.places}</b></span><span>Кг <b>${kgf(s.kg)}</b></span><span>Ставка <b>$${nf(s.rate,2)}</b></span><span>Сумма <b>${money(s.sumUsd)}</b></span>${s.cny?`<span>Доплата <b>¥${nf(s.cny,0,2)}</b></span>`:''}<span>Итого <b>${money(s.usd)}</b></span><span>Склад <b>${esc(WH[s.wh]||'')}</b></span><span>Дата <b>${dmy(s.date)}</b></span><span>${bName(s.batchId)}</span></div><p class="note">${s.arch?'Груз в архиве и не редактируется.':'Статус: '+esc(ST[s.status].l)+'. '+(payBadge(s)||'')}</p>`});}
 async function shipSave(btn){const m=btn.closest('.modal');const old=m._ship;const g=id=>$('#'+id,m).value;
+  if(!P().ship){if(!old||!P().shipRate)return;const d=shipDoc(old.id);if(!d){toast('Груз не найден','err');return;}const rate=num(g('s-rate'));if(!(rate>0)){toast('Укажите ставку','err');return;}
+    d.rate=rate;d.sumUsd=g('s-sum').trim()===''?r2(num(d.kg)*rate):r2(num(g('s-sum')));d.updatedAt=Date.now();btn.disabled=true;
+    if(await W(()=>S.db.doc('shipments/'+old.id).set(d),'Ставка сохранена'))closeModal(m);else btn.disabled=false;return;}
   const track=g('s-track').trim(),client=g('s-client').trim();if(!track&&!client&&!g('s-name').trim()){toast('Укажите код клиента, накладную или наименование','err');return;}
   const kg=num(g('s-kg')),rate=num(g('s-rate'));
   const doc={track,client,name:g('s-name').trim(),vol:num(g('s-vol')),places:num(g('s-places')),kg,rate,sumUsd:g('s-sum').trim()===''?r2(kg*rate):r2(num(g('s-sum'))),cny:num(old&&old.cny),cnyRate:num(old&&old.cnyRate)||S.set.cnyUsd,wh:(old&&old.wh)||'yiwu',status:+g('s-status'),batchId:g('s-batch')||'',date:g('s-date')||today(),note:g('s-note').trim(),updatedAt:Date.now()};
@@ -857,7 +863,7 @@ function payForm(p,presetClient,presetShips){const isNew=!p;p=p||{client:presetC
     <div class="f full"><label for="p-note">Комментарий</label><input id="p-note" value="${esc(p.note||'')}"></div></div>
     <div class="sec-title">За какие грузы (необязательно)</div><div class="checks" id="p-ships"></div>
     <div class="total"><span>Зачислится в долларах</span><b id="p-usd">$0</b></div>`,
-    foot:`${!isNew?'<button class="btn danger sp" data-act="payDel">Удалить</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="paySave">Сохранить</button>`,
+    foot:`${!isNew&&P().payDel?'<button class="btn danger sp" data-act="payDel">Удалить</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="paySave">Сохранить</button>`,
     onMount(m){m._pay=isNew?null:p;const linked=new Set(p.shipIds||[]);let auto=isNew&&!p.amount;
       const fxUi=()=>{const cur=$('#p-cur',m).value;$('#p-fx',m).disabled=cur==='usd';$('#p-fxl',m).textContent=cur==='kgs'?'Курс: $1 = … сом':cur==='cny'?'Курс: $1 = … ¥':'Курс (не нужен для $)';};
       const calc=()=>{$('#p-usd',m).textContent=money(toUsd($('#p-amount',m).value,$('#p-cur',m).value,$('#p-fx',m).value));};
@@ -1094,7 +1100,7 @@ const ACT={
   seg(el){const w=el.closest('.seg');$$('button',w).forEach(b=>b.classList.toggle('on',b===el));const h=$('#'+w.dataset.seg,w.parentElement);h.value=el.dataset.v;w.dispatchEvent(new CustomEvent('segchange',{bubbles:true,detail:{id:w.dataset.seg,v:el.dataset.v}}));h.dispatchEvent(new Event('input',{bubbles:true}));},
   shipNew:()=>shipForm(null),
   shipOpen(el){const id=el.dataset.id;if(S.selMode&&S.view==='shipments'&&!el.closest('.modal')){const s=S.X.byId.get(id);if(s&&s.arch)return;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);el.classList.toggle('picked');const b=$('.bulk');if(b)b.outerHTML=bulkBar(filteredShips());return;}
-    const s=S.X.byId.get(id);if(!s)return;if(s.arch)return shipView(s);if(!P().ship)return shipView(s);shipForm(Object.assign({},S.d.shipments.find(x=>x.id===id)||s,{id}));},
+    const s=S.X.byId.get(id);if(!s)return;if(s.arch)return shipView(s);if(!P().ship&&!P().shipRate)return shipView(s);shipForm(Object.assign({},S.d.shipments.find(x=>x.id===id)||s,{id}));},
   clientOpenShip(el){const s=S.X.byId.get(el.dataset.id);if(s)clientOpen(ck(s.client));},
   shipSave:el=>shipSave(el),
   async shipDel(el){const m=el.closest('.modal');const s=m._ship;if(!await confirmBox('Удалить груз '+(s.track||'')+'?','Удалить',true))return;if(await W(()=>S.db.doc('shipments/'+s.id).delete(),'Груз удалён'))closeModal(m);},
@@ -1178,7 +1184,8 @@ function mkDB(sb){
   function docRef(path){const [c,id]=split(path);return{id,path,
     async get(){const {data,error}=await sb.from('docs').select('data').eq('path',path).maybeSingle();if(error)throw error;return snapDoc(id,data?data.data:undefined);},
     async set(d){const m=colMap(c);const prev=m.get(id);const body=JSON.parse(JSON.stringify(d));m.set(id,body);emit(c);
-      const {error}=await sb.from('docs').upsert({path,collection:c,id,data:body});if(error){if(prev===undefined)m.delete(id);else m.set(id,prev);emit(c);throw error;}},
+      let error;if(prev!==undefined){const r=await sb.from('docs').update({data:body}).eq('path',path).select('path');error=r.error||(r.data&&r.data.length?null:{message:'Нет прав на изменение'});}else{error=(await sb.from('docs').upsert({path,collection:c,id,data:body})).error;}
+      if(error){if(prev===undefined)m.delete(id);else m.set(id,prev);emit(c);throw error;}},
     async update(d){const cur=colMap(c).get(id);if(cur===undefined)throw {code:'invalid_argument',message:'нет документа'};return this.set(Object.assign({},cur,d));},
     async delete(){const m=colMap(c);const prev=m.get(id);m.delete(id);emit(c);const {error}=await sb.from('docs').delete().eq('path',path);if(error){if(prev!==undefined)m.set(id,prev);emit(c);throw error;}},
     onSnapshot(next,err){return addSub(c,()=>next(snapDoc(id,colMap(c).get(id))),err);}};}
