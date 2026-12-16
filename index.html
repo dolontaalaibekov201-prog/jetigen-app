@@ -322,6 +322,7 @@ b,strong{font-weight:600}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>/* запасной источник, если jsdelivr недоступен у оператора */if(!window.supabase)document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
 <script src="config.js"></script>
 <script>
 "use strict";
@@ -669,7 +670,7 @@ V.reports={
 
 V.config={
   body(){const p=P();let h='';
-    h+=`<div class="card"><h3>Мой профиль</h3><div class="kv"><span>Имя <b>${esc((S.me&&S.me.name)||'—')}</b></span><span>Роль <b>${ROLES[S.role]}</b></span>${S.isOwner?'<span><b>Владелец CRM</b></span>':''}<span>Почта <b>${esc(S.email||'')}</b></span></div><div class="frow" style="margin-top:10px"><button class="btn sm" data-act="logout">Выйти из аккаунта</button></div></div>`;
+    h+=`<div class="card"><h3>Мой профиль</h3><div class="kv"><span>Имя <b>${esc((S.me&&S.me.name)||'—')}</b></span><span>Роль <b>${ROLES[S.role]}</b></span>${S.isOwner?'<span><b>Владелец CRM</b></span>':''}<span>${String(S.email||'').endsWith('@'+LOGIN_DOMAIN)?'Логин':'Почта'} <b>${esc(emailToLogin(S.email))}</b></span></div><div class="frow" style="margin-top:10px"><button class="btn sm" data-act="logout">Выйти из аккаунта</button></div></div>`;
     h+=`<div class="card"><h3>Курсы и ставка</h3><div class="fgrid">
       <div class="f"><label for="c-rate">Ставка по умолчанию, $/кг</label><input id="c-rate" inputmode="decimal" value="${nf(S.set.rate,2).replace(/\s/g,'')}" ${p.rates?'':'disabled'}></div>
       <div class="f"><label for="c-kgs">Курс: $1 = … сом</label><input id="c-kgs" inputmode="decimal" value="${String(S.set.usdKgs).replace('.',',')}" ${p.rates?'':'disabled'}></div>
@@ -1201,21 +1202,25 @@ async function loadLinks(){const {data}=await SB.from('track_links').select('*')
 async function reloadMeta(){try{await Promise.all([loadStaff(),loadInvites(),loadLinks()]);}catch(e){console.warn(e);}schedule();}
 
 /* ---------- auth screens ---------- */
+/* Вход по логину: логин превращается в служебный адрес, письма на него не отправляются (подтверждение почты выключено). */
+const LOGIN_DOMAIN='staff.jetigencargo.kg';
+function loginToEmail(v){v=String(v||'').trim();return v.includes('@')?v:v.toLowerCase()+'@'+LOGIN_DOMAIN;}
+function emailToLogin(e){e=String(e||'');return e.toLowerCase().endsWith('@'+LOGIN_DOMAIN)?e.slice(0,-(LOGIN_DOMAIN.length+1)):e;}
 function gate(inner){$('#root').innerHTML=`<div class="gate"><div class="card"><img class="glogo" src="https://jetigencargo.kg/assets/logo.webp" alt="Jetigen Cargo" onerror="this.replaceWith(Object.assign(document.createElement('h1'),{textContent:'Jetigen Cargo'}))"><div class="road"></div>${inner}</div></div>`;}
 function renderAuth(mode){
   if(mode==='login')gate(`<p class="muted" style="margin:0">Вход для сотрудников</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
-    <div class="f"><label for="a-email">Почта</label><input id="a-email" type="email" autocomplete="username" required></div>
+    <div class="f"><label for="a-email">Логин или почта</label><input id="a-email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
     <div class="f"><label for="a-pass">Пароль</label><input id="a-pass" type="password" autocomplete="current-password" required></div>
     <button class="btn primary" type="submit">Войти</button></form>
     <div class="line2"><button class="btn sm" data-act="authMode" data-v="register">Регистрация по коду</button><button class="btn sm" data-act="authMode" data-v="forgot">Забыли пароль?</button></div>`);
   else if(mode==='register')gate(`<p class="muted" style="margin:0">Регистрация сотрудника. Код приглашения выдаёт директор в Настройках CRM.</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
     <div class="f"><label for="a-name">Ваше имя</label><input id="a-name" autocomplete="name" required></div>
-    <div class="f"><label for="a-email">Почта</label><input id="a-email" type="email" autocomplete="username" required></div>
+    <div class="f"><label for="a-email">Придумайте логин</label><input id="a-email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="например: bektur" required><span class="note">Латинские буквы и цифры, без пробелов. Почта не нужна.</span></div>
     <div class="f"><label for="a-pass">Пароль (не меньше 6 символов)</label><input id="a-pass" type="password" autocomplete="new-password" minlength="6" required></div>
     <div class="f"><label for="a-code">Код приглашения</label><input id="a-code" class="mono" autocapitalize="characters" placeholder="JC-XXXXXX"><span class="note">Директор при самой первой регистрации оставляет поле пустым.</span></div>
     <button class="btn primary" type="submit">Зарегистрироваться</button></form>
     <button class="btn sm" data-act="authMode" data-v="login">У меня уже есть аккаунт</button>`);
-  else if(mode==='forgot')gate(`<p class="muted" style="margin:0">Пришлём на почту ссылку для нового пароля.</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
+  else if(mode==='forgot')gate(`<p class="muted" style="margin:0">Только для входа по почте: пришлём ссылку для нового пароля. Если вы входите по логину — обратитесь к директору.</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
     <div class="f"><label for="a-email">Почта</label><input id="a-email" type="email" autocomplete="username" required></div>
     <button class="btn primary" type="submit">Отправить ссылку</button></form><button class="btn sm" data-act="authMode" data-v="login">Назад ко входу</button>`);
   else if(mode==='newpass')gate(`<p class="muted" style="margin:0">Придумайте новый пароль.</p><form id="af" class="fgrid" style="grid-template-columns:1fr">
@@ -1225,19 +1230,20 @@ function renderAuth(mode){
   const f=$('#af');if(!f)return;f.onsubmit=async e=>{e.preventDefault();const btn=$('button[type=submit]',f);btn.disabled=true;
     const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
     try{
-      if(mode==='login'){const {error}=await SB.auth.signInWithPassword({email:v('a-email'),password:$('#a-pass').value});if(error)throw error;location.reload();}
-      else if(mode==='register'){try{localStorage.setItem('jc-pending',JSON.stringify({code:v('a-code'),name:v('a-name')}));}catch(e){}
-        const {data,error}=await SB.auth.signUp({email:v('a-email'),password:$('#a-pass').value,options:{data:{name:v('a-name')},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+      if(mode==='login'){const {error}=await SB.auth.signInWithPassword({email:loginToEmail(v('a-email')),password:$('#a-pass').value});if(error)throw error;location.reload();}
+      else if(mode==='register'){const lg=v('a-email');if(!lg.includes('@')&&!/^[a-z0-9._-]{3,30}$/i.test(lg)){toast('Логин: от 3 до 30 латинских букв или цифр, без пробелов','err');btn.disabled=false;return;}
+        try{localStorage.setItem('jc-pending',JSON.stringify({code:v('a-code'),name:v('a-name')}));}catch(e){}
+        const {data,error}=await SB.auth.signUp({email:loginToEmail(v('a-email')),password:$('#a-pass').value,options:{data:{name:v('a-name')},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
         if(data.session)location.reload();else renderAuth('confirm');}
       else if(mode==='forgot'){const {error}=await SB.auth.resetPasswordForEmail(v('a-email'),{redirectTo:location.origin+location.pathname});if(error)throw error;toast('Ссылка отправлена на почту');renderAuth('login');}
       else if(mode==='newpass'){const {error}=await SB.auth.updateUser({password:$('#a-pass').value});if(error)throw error;toast('Пароль изменён');location.hash='';location.reload();}
     }catch(err){toast(authErr(err),'err');btn.disabled=false;}};
   const first=$('#af input');if(first)setTimeout(()=>first.focus(),50);
 }
-function authErr(e){const m=String(e&&e.message||e);if(/Invalid login/i.test(m))return'Неверная почта или пароль';if(/already registered|already been registered/i.test(m))return'Эта почта уже зарегистрирована. Войдите.';if(/Email not confirmed/i.test(m))return'Почта не подтверждена. Откройте ссылку из письма.';if(/at least 6/i.test(m))return'Пароль должен быть не меньше 6 символов';if(/rate limit/i.test(m))return'Слишком много попыток. Подождите минуту.';return m;}
+function authErr(e){const m=String(e&&e.message||e);if(/Invalid login/i.test(m))return'Неверный логин или пароль';if(/already registered|already been registered/i.test(m))return'Этот логин уже занят. Придумайте другой или войдите.';if(/invalid.*email|email.*invalid/i.test(m))return'Недопустимый логин. Используйте латинские буквы и цифры.';if(/Email not confirmed/i.test(m))return'Почта не подтверждена. Откройте ссылку из письма.';if(/at least 6/i.test(m))return'Пароль должен быть не меньше 6 символов';if(/rate limit/i.test(m))return'Слишком много попыток. Подождите минуту.';return m;}
 function renderJoin(err){
   let pend={};try{pend=JSON.parse(localStorage.getItem('jc-pending')||'{}');}catch(e){}
-  gate(`<p class="muted" style="margin:0">Вы вошли как <b>${esc(S.email||'')}</b>. Введите код приглашения от директора.</p>
+  gate(`<p class="muted" style="margin:0">Вы вошли как <b>${esc(emailToLogin(S.email))}</b>. Введите код приглашения от директора.</p>
    <form id="jf" class="fgrid" style="grid-template-columns:1fr"><div class="f"><label for="j-name">Ваше имя</label><input id="j-name" value="${esc(pend.name||'')}" required></div>
    <div class="f"><label for="j-code">Код приглашения</label><input id="j-code" class="mono" autocapitalize="characters" placeholder="JC-XXXXXX" value="${esc(pend.code||'')}"></div>
    <button class="btn primary" type="submit">Войти по коду</button></form>${err?`<div class="banner" style="margin:0;background:var(--danger-bg);color:var(--danger)">${esc(err)}</div>`:''}
@@ -1257,7 +1263,8 @@ function subscribeData(){if(S.dataSubbed)return;S.dataSubbed=true;
   const cols=['shipments','batches','clients','payments','archive'];if(P().exp||S.role==='accountant')cols.push('expenses');
   for(const c of cols)sub(c,S.db.collection(c),snap=>{S.d[c]=docs(snap);});}
 async function boot(){
-  if(!window.supabase||!CFG.url||!CFG.anonKey||/YOUR/.test(CFG.url)){fatal('Не заполнены настройки базы','Откройте файл config.js и вставьте адрес и ключ проекта Supabase.');return;}
+  if(!CFG.url||!CFG.anonKey||/YOUR/.test(CFG.url)){fatal('Не заполнены настройки базы',location.protocol==='file:'?'Вы открыли файл с компьютера. Откройте CRM по ссылке: https://dolontaalaibekov201-prog.github.io/jetigen-app/':'Откройте файл config.js и вставьте адрес и ключ проекта Supabase.');return;}
+  if(!window.supabase){gate(`<b>Не удалось подключиться к базе</b><p class="muted" style="margin:0">Не загрузился модуль базы. Проверьте интернет (если включён VPN или блокировщик рекламы — отключите) и обновите страницу.</p><button class="btn primary" onclick="location.reload()">Обновить</button>`);return;}
   SB=supabase.createClient(CFG.url,CFG.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let recovering=/type=recovery/.test(location.hash);
   SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){recovering=true;renderAuth('newpass');}});
@@ -1271,7 +1278,7 @@ async function boot(){
     if(pend&&(pend.code||pend.name)){if(await redeem(pend.code,pend.name||session.user.user_metadata&&session.user.user_metadata.name))return;return;}
     return renderJoin();}
   if(!me.active){fatal('Доступ отключён','Обратитесь к директору.');return;}
-  S.role=me.role;S.isOwner=me.is_owner;S.me={name:me.name||S.email};
+  S.role=me.role;S.isOwner=me.is_owner;S.me={name:me.name||emailToLogin(S.email)};
   S.db=mkDB(SB);S.user=userShim;S.dl=dlShim;
   await reloadMeta();
   SB.channel('staff-rt').on('postgres_changes',{event:'*',schema:'public',table:'staff'},async p=>{const r=p.new&&p.new.user_id?p.new:p.old;
