@@ -18,7 +18,7 @@
   --bg:#171210; --surface:#221b18; --surface-2:#2a2320; --ink:#f7f4f1; --muted:rgba(247,244,241,.64); --line:rgba(255,255,255,.12);
   --brand:#1c1613; --brand-ink:#f7f4f1; --accent:#e3000f; --accent-ink:#ffffff; --accent-soft:rgba(227,0,15,.24);
   --accent-2:#ff4d5e; --star:#ffb300; --cta:linear-gradient(#ff2436 0,#e3000f 60%,#b8000c 100%);
-  --st0:#cdc5bf; --st0-bg:rgba(255,255,255,.09); --st1:#ffc94d; --st1-bg:rgba(255,179,0,.15); --st2:#9cc0ff; --st2-bg:rgba(110,160,255,.17); --st3:#6ddc9a; --st3-bg:rgba(60,200,120,.15);
+  --st0:#cdc5bf; --st0-bg:rgba(255,255,255,.09); --st1:#ffc94d; --st1-bg:rgba(255,179,0,.15); --st2:#ff9b6a; --st2-bg:rgba(255,120,60,.16); --st3:#9cc0ff; --st3-bg:rgba(110,160,255,.17); --st4:#6ddc9a; --st4-bg:rgba(60,200,120,.15);
   --danger:#ff5c6b; --danger-bg:rgba(227,0,15,.18);
   --font-display:"Unbounded","Golos Text",system-ui,sans-serif;
   --font-body:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -73,7 +73,7 @@ main{display:flex;flex-direction:column;gap:22px;padding:22px 0 40px}
 .truck-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .truck-h h3{font-family:var(--font-display);font-weight:600;font-size:18px}
 .pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;white-space:nowrap}
-.st0{background:var(--st0-bg);color:var(--st0)} .st1{background:var(--st1-bg);color:var(--st1)} .st2{background:var(--st2-bg);color:var(--st2)} .st3{background:var(--st3-bg);color:var(--st3)}
+.st0{background:var(--st0-bg);color:var(--st0)} .st1{background:var(--st1-bg);color:var(--st1)} .st2{background:var(--st2-bg);color:var(--st2)} .st3{background:var(--st3-bg);color:var(--st3)} .st4{background:var(--st4-bg);color:var(--st4)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--muted);margin-top:6px}
 .meta b{color:var(--ink)}
 
@@ -168,22 +168,23 @@ details.old{margin-top:4px}details.old summary{cursor:pointer;font-weight:700;co
 <script>
 "use strict";
 const CFG=window.JC_CONFIG||{};
-const ST=[{s:'На складе в Иу',c:'st0'},{s:'В пути',c:'st1'},{s:'Прибыла в Бишкек',c:'st2'},{s:'Выдано',c:'st3'}];
-const STEPS=['Склад Иу','В пути','Бишкек','Выдано'];
+const ST=[{s:'На складе в Иу',c:'st0'},{s:'В пути',c:'st1'},{s:'В Топо',c:'st2'},{s:'Прибыла в Бишкек',c:'st3'},{s:'Выдано',c:'st4'}];
+const STEPS=['Склад Иу','В пути','Топо','Бишкек','Выдано'];
+const DONE=ST.length-1, BISH=3;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=(n,d=0)=>Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:d});
 const dmy=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'';
 const WA='https://wa.me/996505400655';
 let SB=null;
-function step(t){return Math.max(0,Math.min(3,t.status|0));}
+function step(t){return Math.max(0,Math.min(DONE,t.status|0));}
 function routeHTML(t){
   const s=step(t);const n=STEPS.length-1;
   const dots=STEPS.map((l,i)=>{const cls=i===0?' first':i===n?' last':'';return `<span class="dot${i<=s?' on':''}" style="left:calc(8px + (100% - 16px) * ${i/n})"></span><span class="lab${cls}${i<=s?' on':''}" style="left:calc(8px + (100% - 16px) * ${i/n})">${l}</span>`;}).join('');
   return `<div class="route${t.status===1?' moving':''}" data-s="${s/n}"><span class="line"></span><span class="fill"></span>${dots}<span class="trk" style="left:8px"><svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="1" y="3" width="20" height="13" rx="2" fill="var(--accent)" stroke="var(--accent)"/><path d="M21 7h6l5 5v4h-11z" fill="var(--surface)"/><circle cx="7" cy="19" r="3" fill="var(--surface)"/><circle cx="26" cy="19" r="3" fill="var(--surface)"/></svg></span></div>`;
 }
 function animateRoutes(root){requestAnimationFrame(()=>requestAnimationFrame(()=>root.querySelectorAll('.route').forEach(r=>{const p=+r.dataset.s;r.querySelector('.fill').style.width=`calc((100% - 16px) * ${p})`;r.querySelector('.trk').style.left=`calc(8px + (100% - 16px) * ${p})`;})));}
-function truckMeta(t){const m=[];if(t.dateSent)m.push(`<span>Выехала из Иу <b>${dmy(t.dateSent)}</b></span>`);if(t.location&&t.status<2)m.push(`<span>Сейчас: <b>${esc(t.location)}</b></span>`);if(t.eta&&t.status<2)m.push(`<span>Ожидаем в Бишкеке <b>~${dmy(t.eta)}</b></span>`);if(t.dateArrived&&t.status>=2)m.push(`<span>Прибыла <b>${dmy(t.dateArrived)}</b></span>`);return m.length?`<div class="meta">${m.join('')}</div>`:'';}
+function truckMeta(t){const m=[];if(t.dateSent)m.push(`<span>Выехала из Иу <b>${dmy(t.dateSent)}</b></span>`);if(t.location&&t.status<BISH)m.push(`<span>Сейчас: <b>${esc(t.location)}</b></span>`);if(t.eta&&t.status<BISH)m.push(`<span>Ожидаем в Бишкеке <b>~${dmy(t.eta)}</b></span>`);if(t.dateArrived&&t.status>=BISH)m.push(`<span>Прибыла <b>${dmy(t.dateArrived)}</b></span>`);return m.length?`<div class="meta">${m.join('')}</div>`:'';}
 function truckCard(t,L,multi,i){const p=L.reduce((a,x)=>a+(+x.p||0),0),k=L.reduce((a,x)=>a+(+x.k||0),0);
   return `<div class="card" style="animation-delay:${(i+1)*70}ms"><div class="truck-h"><h3>${t.num?'Машина № '+esc(t.num):'Ещё не отправлено'}</h3><span class="pill ${ST[t.status].c}">${ST[t.status].s}</span></div>${truckMeta(t)}${routeHTML(t)}
     <div class="items">${L.map(x=>`<div class="it"><div><div class="n">${esc(x.n||'Груз')}</div>${(multi||x.t)?`<div class="t">${[multi?'Маркировка '+esc(x.c):'',esc(x.t||'')].filter(Boolean).join(' · ')}</div>`:''}</div><div class="q">${nf(x.p)} мест<small>${nf(x.k,1)} кг${+x.v?` · ${nf(x.v,2)} м³`:''}</small></div></div>`).join('')}</div>
@@ -192,8 +193,8 @@ function render(res){
   const items=res.items||[];const multi=new Set(items.map(i=>i.c)).size>1;const byT={};items.forEach(i=>(byT[i.tr||'']=byT[i.tr||'']||[]).push(i));
   const tinfo=id=>{if(!id){const st=Math.min(...byT[''].map(x=>x.st|0));return{num:'',status:st};}const t=(res.trucks||[]).find(x=>x.id===id)||{num:'?'};return Object.assign({},t,{status:t.status==null?Math.min(...byT[id].map(x=>x.st|0)):t.status});};
   const groups=Object.keys(byT).map(id=>({id,t:tinfo(id),L:byT[id]}));
-  const active=groups.filter(g=>g.t.status<3).sort((a,b)=>a.t.status-b.t.status||(+b.t.num||0)-(+a.t.num||0));
-  const done=groups.filter(g=>g.t.status>=3).sort((a,b)=>(b.t.dateArrived||'').localeCompare(a.t.dateArrived||'')||(+b.t.num||0)-(+a.t.num||0));
+  const active=groups.filter(g=>g.t.status<DONE).sort((a,b)=>a.t.status-b.t.status||(+b.t.num||0)-(+a.t.num||0));
+  const done=groups.filter(g=>g.t.status>=DONE).sort((a,b)=>(b.t.dateArrived||'').localeCompare(a.t.dateArrived||'')||(+b.t.num||0)-(+a.t.num||0));
   const act=active.flatMap(g=>g.L);const tot=act.reduce((a,i)=>(a.p+=+i.p||0,a.k+=+i.k||0,a),{p:0,k:0});
   let h=`<div class="card sum"><div class="kv" style="margin-top:0">${act.length?`<span><b>${act.length}</b> ${act.length===1?'груз':'грузов'} в работе</span><span><b>${nf(tot.p)}</b> мест</span><span><b>${nf(tot.k,1)}</b> кг</span><span><b>${active.length}</b> ${active.length===1?'машина':'машины'}</span>`:'<span>Сейчас грузов в пути нет</span>'}</div></div>`;
   active.forEach((g,i)=>h+=truckCard(g.t,g.L,multi,i));
