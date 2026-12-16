@@ -857,16 +857,14 @@ function payForm(p,presetClient,presetShips){const isNew=!p;p=p||{client:presetC
   openModal({title:isNew?'Новая оплата':'Оплата',wide:true,body:`${clientDatalist()}<div class="fgrid">
     <div class="f"><label for="p-client">Код клиента</label><input id="p-client" list="dl-clients" class="mono" value="${esc(p.client)}" autocomplete="off"></div>
     <div class="f"><label for="p-date">Дата</label><input id="p-date" type="date" value="${esc(p.date)}"></div>
-    <div class="f full"><label>Валюта</label>${seg('p-cur',[['usd','Доллары $'],['kgs','Сомы'],['cny','Юани ¥']],p.cur)}</div>
-    <div class="f"><label for="p-amount">Сумма</label><input id="p-amount" inputmode="decimal" value="${esc(p.amount??'')}"></div>
-    <div class="f"><label for="p-fx" id="p-fxl">Курс</label><input id="p-fx" inputmode="decimal" value="${esc(p.cur==='usd'?'':(p.fx||fxFor(p.cur)))}"></div>
-    <div class="f full"><label>Способ</label>${seg('p-method',Object.entries(METH),p.method)}</div>
-    <div class="f full"><label for="p-note">Комментарий</label><input id="p-note" value="${esc(p.note||'')}"></div></div>
+    <input type="hidden" id="p-cur" value="${esc(p.cur||'usd')}"><input type="hidden" id="p-fx" value="${esc(p.cur&&p.cur!=='usd'?(p.fx||fxFor(p.cur)):'')}"><input type="hidden" id="p-method" value="${esc(p.method||'cash')}">
+    <div class="f"><label for="p-amount">Сумма, ${p.cur&&p.cur!=='usd'?esc(CUR[p.cur]):'$'}</label><input id="p-amount" inputmode="decimal" value="${esc(p.amount??'')}"></div>
+    <div class="f"><label for="p-note">Комментарий</label><input id="p-note" value="${esc(p.note||'')}"></div></div>
     <div class="sec-title">За какие грузы (необязательно)</div><div class="checks" id="p-ships"></div>
     <div class="total"><span>Зачислится в долларах</span><b id="p-usd">$0</b></div>`,
     foot:`${!isNew&&P().payDel?'<button class="btn danger sp" data-act="payDel">Удалить</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="paySave">Сохранить</button>`,
     onMount(m){m._pay=isNew?null:p;const linked=new Set(p.shipIds||[]);let auto=isNew&&!p.amount;
-      const fxUi=()=>{const cur=$('#p-cur',m).value;$('#p-fx',m).disabled=cur==='usd';$('#p-fxl',m).textContent=cur==='kgs'?'Курс: $1 = … сом':cur==='cny'?'Курс: $1 = … ¥':'Курс (не нужен для $)';};
+      const fxUi=()=>{};
       const calc=()=>{$('#p-usd',m).textContent=money(toUsd($('#p-amount',m).value,$('#p-cur',m).value,$('#p-fx',m).value));};
       const autoFill=()=>{if(!auto)return;const tot=[...linked].reduce((a,id)=>{const s=S.X.byId.get(id);return a+(s?s.due:0);},0);const cur=$('#p-cur',m).value;const fx=num($('#p-fx',m).value)||fxFor(cur);$('#p-amount',m).value=tot?r2(cur==='usd'?tot:tot*fx):'';calc();};
       const drawShips=()=>{const c=S.X.clients.get(ck($('#p-client',m).value));const L=c?c.ships.filter(s=>s.due>0||linked.has(s.id)):[];
