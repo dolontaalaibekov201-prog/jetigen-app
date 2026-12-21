@@ -723,7 +723,7 @@ function shipForm(s){
       <div class="f full"><label for="s-note">Комментарий</label><input id="s-note" value="${esc(s.note||'')}"></div></div>
       <div class="total"><span>Итого<br><span id="s-tot2"></span></span><b id="s-tot"></b></div>
       ${!isNew&&s.id&&S.X.byId.get(s.id)?`<div class="kv"><span>Оплата: ${payBadge(S.X.byId.get(s.id))||'—'}</span>${s.createdBy?`<span>Добавил <b data-uid="${esc(s.createdBy)}">…</b></span>`:''}</div>`:''}`,
-    foot:`${!isNew&&P().ship?'<button class="btn danger sp" data-act="shipDel">Удалить</button>':''}${!isNew&&s.id&&!(S.X.byId.get(s.id)||{}).own?'<button class="btn" data-act="rcptShip">Квитанция</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="shipSave">Сохранить</button>`,
+    foot:`${!isNew&&P().ship?'<button class="btn danger sp" data-act="shipDel">Удалить</button>':''}${!isNew&&s.id&&!(S.X.byId.get(s.id)||{}).own?'<button class="btn" data-act="rcptShip">Квитанция</button>':''}${!isNew&&s.id&&P().pay&&!(S.X.byId.get(s.id)||{}).own?'<button class="btn" data-act="payShipIn">Принять оплату</button>':''}<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="shipSave">Сохранить</button>`,
     onMount(m){m._ship=isNew?null:s;
       if(!P().ship){/* только ставка и сумма */$$('input,select,textarea',m).forEach(e=>{if(!['s-rate','s-sum'].includes(e.id))e.disabled=true;});$$('.seg',m).forEach(w=>{w.style.pointerEvents='none';w.style.opacity='.6';});
         const n=document.createElement('p');n.className='note';n.style.margin='0';n.textContent='Вы можете изменить только ставку и сумму. Остальное меняет директор.';$('.mbody',m).prepend(n);}let sumTouched=!isNew&&Math.abs(num(s.sumUsd)-r2(num(s.kg)*num(s.rate)))>0.009;
@@ -1130,6 +1130,7 @@ const ACT={
   payShip(el){const s=S.X.byId.get(el.dataset.id);if(s)payForm(null,s.client,[s.id]);},
   rcptBatch(el){rcptOpen(el.closest('.modal')._bid,null);},
   rcptClient(el){rcptOpen(null,el.dataset.k);},
+  payShipIn(el){const s=el.closest('.modal')._ship;if(s&&s.id){const x=S.X.byId.get(s.id);payForm(null,(x||s).client,[s.id]);}},
   rcptShip(el){const s=el.closest('.modal')._ship;if(s&&s.id)rcptOpen(null,null,s.id);},
   payNewFor(el){const c=S.X.clients.get(el.dataset.k);payForm(null,c?c.code:'');},
   payOpen(el){if(!P().pay)return;const p=S.d.payments.find(x=>x.id===el.dataset.id);if(p)payForm(Object.assign({},p));},
