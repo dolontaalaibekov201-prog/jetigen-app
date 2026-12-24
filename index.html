@@ -39,6 +39,8 @@ h1,h2,h3{text-wrap:balance;margin:0}
 .mono{font-family:var(--font-mono);font-size:.92em;letter-spacing:-.01em}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
+.atbl{width:100%;border-collapse:collapse;font-size:14px}.atbl th,.atbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.atbl th{color:var(--muted);font-weight:600;font-size:12px}.atbl th:first-child,.atbl td:first-child{text-align:left;white-space:normal}.atbl tr.tot td{font-weight:800;border-bottom:0}.atbl .bad{color:var(--danger)}.atbl .good{color:#3ecf8e}.tblw{overflow-x:auto}
+.pdates{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pdates input{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 10px}
 a{color:var(--st1)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -345,8 +347,8 @@ const PERM={
   accountant:{views:['payments','clients','reports','config'],ship:0,batch:0,pay:1,payDel:1,shipRate:0,exp:0,rates:1,profit:0},
   /* Менеджер: видит все грузы и машины, делает квитанции, принимает оплаты, меняет ставку груза и клиента. Не добавляет и не удаляет. */
   manager:{views:['shipments','batches','clients','payments','config'],ship:0,batch:0,pay:1,payDel:0,shipRate:1,exp:0,rates:0,profit:0}};
-const VM={shipments:{t:'Грузы',i:'box'},batches:{t:'Машины',i:'truck'},clients:{t:'Клиенты',i:'users'},payments:{t:'Оплаты',i:'wallet'},expenses:{t:'Расходы',i:'receipt'},reports:{t:'Отчёты',i:'chart'},config:{t:'Настройки',i:'gear'}};
-const PER=[['today','Сегодня'],['yesterday','Вчера'],['7d','7 дней'],['month','Месяц'],['year','Год'],['all','Всё']];
+const VM={shipments:{t:'Грузы',i:'box'},batches:{t:'Машины',i:'truck'},clients:{t:'Клиенты',i:'users'},payments:{t:'Оплаты',i:'wallet'},expenses:{t:'Расходы',i:'receipt'},reports:{t:'Аналитика',i:'chart'},config:{t:'Настройки',i:'gear'}};
+const PER=[['today','Сегодня'],['yesterday','Вчера'],['7d','7 дней'],['month','Месяц'],['year','Год'],['all','Всё'],['custom','Свой период']];
 const ICON={
  box:'<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>',
  truck:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
@@ -394,7 +396,7 @@ function fxFor(cur){return cur==='kgs'?S.set.usdKgs:cur==='cny'?S.set.cnyUsd:1;}
 /* Ставка клиента: личная из карточки, иначе общая из Настроек */
 function clientRate(code){const k=ck(code);const c=k?S.d.clients.find(x=>ck(x.code)===k):null;const r=c?num(c.rate):0;return r>0?r:S.set.rate;}
 function curAmt(a,cur){return cur==='usd'?money(a):nf(a,0,2)+' '+CUR[cur];}
-function range(p){const t=today();switch(p){case'today':return[t,t];case'yesterday':{const y=addDays(t,-1);return[y,y];}case'7d':return[addDays(t,-6),t];case'month':return[t.slice(0,8)+'01',t];case'year':return[t.slice(0,5)+'01-01',t];default:return['0000-00-00','9999-99-99'];}}
+function range(p){const t=today();switch(p){case'today':return[t,t];case'yesterday':{const y=addDays(t,-1);return[y,y];}case'7d':return[addDays(t,-6),t];case'month':return[t.slice(0,8)+'01',t];case'year':return[t.slice(0,5)+'01-01',t];case'custom':return[S.f.repFrom||t.slice(0,8)+'01',S.f.repTo||t];default:return['0000-00-00','9999-99-99'];}}
 const inR=(d,[a,b])=>!!d&&d>=a&&d<=b;
 function genCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint32Array(6));for(const x of r)s+=A[x%A.length];return 'JC-'+s;}
 
@@ -652,7 +654,7 @@ function chartSVG(B){const W=960,H=280,pl=56,pr=8,pt=12,pb=30;const n=Math.max(1
     if(i%step===0)g+=`<text x="${x+cw/2}" y="${H-10}" text-anchor="middle">${esc(b.label)}</text>`;});
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="График выручки и расходов">${g}${bars}</svg>`;}
 V.reports={
-  head(){return `<div class="toolbar"><div class="chips" style="flex:1">${PER.map(([k,l])=>`<button class="chip${S.f.repPer===k?' on':''}" data-act="repPer" data-v="${k}">${l}</button>`).join('')}</div><button class="btn dark" data-act="exportXlsx">${ic('down')}Скачать Excel</button><button class="btn" data-act="importPick">${ic('up')}Импорт грузов</button></div>`;},
+  head(){return `<div class="toolbar"><div class="chips" style="flex:1">${PER.map(([k,l])=>`<button class="chip${S.f.repPer===k?' on':''}" data-act="repPer" data-v="${k}">${l}</button>`).join('')}</div>${S.f.repPer==='custom'?`<div class="pdates"><span class="muted">с</span><input type="date" value="${esc(range('custom')[0])}" onchange="S.f.repFrom=this.value;renderBody()"><span class="muted">по</span><input type="date" value="${esc(range('custom')[1])}" onchange="S.f.repTo=this.value;renderBody()"></div>`:''}<button class="btn dark" data-act="exportXlsx">${ic('down')}Скачать Excel</button><button class="btn" data-act="importPick">${ic('up')}Импорт грузов</button></div>`;},
   body(){const R=report(S.f.repPer);
     let h=`<div class="tiles">
       <div class="tile hi"><small>Выручка</small><b>${money(R.rev)}</b><em>по грузам за период · ≈ ${som(R.rev*S.set.usdKgs)}</em></div>
@@ -667,7 +669,25 @@ V.reports={
      <div class="card"><div class="line2"><h3 style="margin:0">${R.monthly?'По месяцам':'По дням'}</h3><div class="legend"><span><i style="background:var(--rev)"></i>Выручка</span>${P().exp?'<span><i style="background:var(--danger)"></i>Расходы</span>':''}</div></div>
       ${R.buckets.length?chartSVG(R.buckets):''}<div class="note" id="barinfo">Нажмите на столбец, чтобы увидеть сумму.</div></div>
      <div class="grid2">${[['Топ клиентов по кг',R.topKg,'kg'],['Топ клиентов по деньгам',R.topUsd,'usd']].map(([t,L,k])=>{const mx=Math.max(1,...L.map(x=>x[k]));return `<div class="card"><h3>${t}</h3><div class="bars">${L.map(x=>`<div class="bar"><span class="code" style="justify-self:start">${esc(x.code)}</span><div class="t"><i style="width:${100*x[k]/mx}%"></i></div><b class="num">${k==='kg'?kgf(x.kg)+' кг':money(x.usd)}</b></div>`).join('')||'<span class="muted">Нет грузов за период</span>'}</div></div>`;}).join('')}</div>`;
+    h+=anaTables(R);
     return h;}};
+/* Аналитика: таблицы по статусам, машинам и долгам за выбранный период (свои грузы не входят) */
+function anaTables(R){const L=R.ships.filter(s=>!s.own);if(!L.length)return '';
+  const due=s=>Math.max(0,(s.usd||0)-(s.paidUsd||0));const pct=(a,b)=>b>0.009?Math.round(100*a/b)+'%':'—';
+  const sum=(A,f)=>A.reduce((a,s)=>a+f(s),0);const grp=(A,k)=>{const m=new Map();A.forEach(s=>{const x=k(s);if(!m.has(x))m.set(x,[]);m.get(x).push(s);});return m;};
+  const tbl=(t,heads,rows,foot,note)=>`<div class="card"><h3>${t}</h3>${note?`<p class="note" style="margin:0 0 8px">${note}</p>`:''}<div class="tblw"><table class="atbl"><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.join('')}${foot||''}</table></div></div>`;
+  const bill=sum(L,s=>s.usd||0),paid=sum(L,s=>s.paidUsd||0),kg=sum(L,s=>s.kg||0);
+  let h=`<div class="tiles"><div class="tile"><small>Начислено за период</small><b>${money(bill)}</b><em>средняя ставка $${nf(kg>0?bill/kg:0,3)}/кг</em></div><div class="tile good"><small>Оплачено по этим грузам</small><b>${money(paid)}</b><em>${pct(paid,bill)}</em></div><div class="tile bad"><small>Не оплачено</small><b>${money(bill-paid)}</b><em>по грузам за период</em></div></div>`;
+  const st=[...grp(L,s=>s.status).entries()].sort((a,b)=>a[0]-b[0]);
+  h+=tbl('По статусам',['Статус','Грузов','Мест','Вес, кг','Сумма'],st.map(([k,A])=>`<tr><td>${esc(ST[k].s)}</td><td>${A.length}</td><td>${nf(sum(A,s=>s.places||0),0,0)}</td><td>${kgf(sum(A,s=>s.kg||0))}</td><td>${money(sum(A,s=>s.usd||0))}</td></tr>`));
+  const bt=[...grp(L,s=>s.batchId||'').entries()].map(([k,A])=>({k,A,b:S.d.batches.find(x=>x.id===k)})).sort((a,b)=>((b.b&&b.b.dateSent)||'').localeCompare((a.b&&a.b.dateSent)||''));
+  h+=tbl('По машинам',['Машина','Отправлена','Вес, кг','Сумма','Оплачено','%'],bt.map(({k,A,b})=>{const u=sum(A,s=>s.usd||0),p=sum(A,s=>s.paidUsd||0);return `<tr><td>${esc(k?bName(k):'Без машины')}</td><td>${b&&b.dateSent?dmy(b.dateSent):'—'}</td><td>${kgf(sum(A,s=>s.kg||0))}</td><td>${money(u)}</td><td>${money(p)}</td><td class="${p>=u-0.01?'good':'bad'}">${pct(p,u)}</td></tr>`;}));
+  const cl=[...grp(L,s=>ck(s.client)).entries()].map(([k,A])=>({code:A[0].client,A,u:sum(A,s=>s.usd||0),d:sum(A,due),dd:sum(A.filter(s=>s.status>=DONE),due),kg:sum(A,s=>s.kg||0)})).sort((a,b)=>b.d-a.d||b.u-a.u);
+  const dl=cl.filter(c=>c.d>0.009);
+  if(dl.length)h+=tbl('Долги клиентов',['Клиент','Вес, кг','Начислено','Долг','Из них за выданное'],dl.map(c=>`<tr><td><span class="code" data-act="clientOpenCode" data-k="${esc(ck(c.code))}" style="cursor:pointer">${esc(c.code)}</span></td><td>${kgf(c.kg)}</td><td>${money(c.u)}</td><td class="bad">${money(c.d)}</td><td class="${c.dd>0.009?'bad':''}">${c.dd>0.009?money(c.dd):'—'}</td></tr>`),`<tr class="tot"><td>Итого</td><td>${kgf(sum(dl,c=>c.kg))}</td><td>${money(sum(dl,c=>c.u))}</td><td class="bad">${money(sum(dl,c=>c.d))}</td><td class="bad">${money(sum(dl,c=>c.dd))}</td></tr>`,'«За выданное» — товар уже отдан клиенту, а оплаты нет. Это самый рискованный долг. Считаются только грузы за выбранный период.');
+  const rt=[...grp(L,s=>+s.rate||0).entries()].sort((a,b)=>b[0]-a[0]);
+  h+=tbl('По ставкам',['Ставка, $/кг','Грузов','Вес, кг','Доля веса','Сумма'],rt.map(([r,A])=>{const w=sum(A,s=>s.kg||0);return `<tr><td>$${nf(r,2)}</td><td>${A.length}</td><td>${kgf(w)}</td><td>${pct(w,kg)}</td><td>${money(sum(A,s=>s.usd||0))}</td></tr>`;}));
+  return h;}
 
 V.config={
   body(){const p=P();let h='';
@@ -1094,13 +1114,14 @@ const ACT={
   moreMenu(){const vs=P().views.slice(4);const m=openModal({title:'Ещё',body:`<div class="list">${vs.map(v=>`<a class="row" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit" href="#${v}" data-act="closeModal">${ic(VM[v].i,'width="22" height="22"')}<b>${VM[v].t}</b></a>`).join('')}</div>`});},
   fset(el){S.f[el.dataset.k]=el.dataset.v;if(el.dataset.k==='st')S.f.lim=150;renderBody();},
   ftoggle(){if(S.f.fopen||S.f.wh!=='all'||S.f.batch!=='all'){S.f.fopen=false;S.f.wh='all';S.f.batch='all';}else S.f.fopen=true;renderBody();},
-  repPer(el){S.f.repPer=el.dataset.v;$$('#vhead .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===el.dataset.v));renderBody();},
+  repPer(el){S.f.repPer=el.dataset.v;$('#vhead').innerHTML=V.reports.head();renderBody();},
   payTab(el){S.f.payTab=el.dataset.v;$('#vhead').innerHTML=V.payments.head();renderBody();},
   moreRows(){S.f.lim+=300;renderBody();},
   seg(el){const w=el.closest('.seg');$$('button',w).forEach(b=>b.classList.toggle('on',b===el));const h=$('#'+w.dataset.seg,w.parentElement);h.value=el.dataset.v;w.dispatchEvent(new CustomEvent('segchange',{bubbles:true,detail:{id:w.dataset.seg,v:el.dataset.v}}));h.dispatchEvent(new Event('input',{bubbles:true}));},
   shipNew:()=>shipForm(null),
   shipOpen(el){const id=el.dataset.id;if(S.selMode&&S.view==='shipments'&&!el.closest('.modal')){const s=S.X.byId.get(id);if(s&&s.arch)return;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);el.classList.toggle('picked');const b=$('.bulk');if(b)b.outerHTML=bulkBar(filteredShips());return;}
     const s=S.X.byId.get(id);if(!s)return;if(s.arch)return shipView(s);if(!P().ship&&!P().shipRate)return shipView(s);shipForm(Object.assign({},S.d.shipments.find(x=>x.id===id)||s,{id}));},
+  clientOpenCode(el){clientOpen(el.dataset.k);},
   clientOpenShip(el){const s=S.X.byId.get(el.dataset.id);if(s)clientOpen(ck(s.client));},
   shipSave:el=>shipSave(el),
   async clientDelShips(el){if(!P().ship)return;const key=el.dataset.k;const L=S.d.shipments.filter(s=>ck(s.client)===key);if(!L.length)return;
