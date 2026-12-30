@@ -340,7 +340,7 @@ const WH={yiwu:'Иу',kashgar:'Кашгар'};
 const CUR={usd:'$',kgs:'сом',cny:'¥'};
 const METH={cash:'Наличные',transfer:'Перевод'};
 const EXP_CATS=['Фура','Склад','Растаможка','Грузчики','Аренда','Реклама','Зарплата','Топливо','Связь','Прочее'];
-const ROLES={director:'Директор',accountant:'Бухгалтер',manager:'Менеджер'};
+const ROLES={director:'Директор',accountant:'Бухгалтер',manager:'Менеджер',china:'Сотрудник в Китае'};
 const PERM={
   /* Учёт расходов и прибыли выключен (exp:0, profit:0): CRM только для грузов и оплат. Данные расходов в базе сохранены. */
   director:{views:['shipments','batches','clients','payments','reports','config'],ship:1,batch:1,pay:1,payDel:1,shipRate:1,exp:0,rates:1,profit:0},
@@ -367,7 +367,8 @@ const ic=(n,extra='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 
 /* ---------- state ---------- */
 const S={db:null,user:null,dl:null,uid:null,isOwner:false,role:null,me:null,started:false,
-  d:{shipments:[],batches:[],clients:[],payments:[],expenses:[],archive:[],staff:[],invites:[],links:[]},
+  d:{shipments:[],batches:[],clients:[],payments:[],expenses:[],archive:[],staff:[],invites:[],links:[],china_loads:[]},
+  arc:(/^\d{4}$/.test(new URLSearchParams(location.search).get('archive')||'')?new URLSearchParams(location.search).get('archive'):''),cnUrls:{},
   set:{rate:0.58,usdKgs:87.8,cnyUsd:6.58},
   loaded:{},stale:false,view:null,
   f:{q:'',st:'all',wh:'all',batch:'all',lim:150,cq:'',payTab:'debt',pq:'',expCat:'all',expPer:'month',repPer:'month',bShow:'active'},
@@ -390,7 +391,7 @@ const addDays=(s,k)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+k);r
 const dmy=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(2,4):'—';
 const ck=c=>String(c||'').trim().toUpperCase();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const P=()=>PERM[S.role]||PERM.manager;
+const P=()=>{const p=PERM[S.role]||PERM.manager;return S.arc?Object.assign({},p,{ship:0,batch:0,pay:0,payDel:0,shipRate:0,rates:0}):p;};
 function toUsd(a,cur,fx){a=num(a);if(cur==='kgs')return a/(num(fx)||S.set.usdKgs);if(cur==='cny')return a/(num(fx)||S.set.cnyUsd);return a;}
 function fxFor(cur){return cur==='kgs'?S.set.usdKgs:cur==='cny'?S.set.cnyUsd:1;}
 /* Ставка клиента: личная из карточки, иначе общая из Настроек */
@@ -505,7 +506,7 @@ function route(){
 window.addEventListener('hashchange',route);
 function renderHeader(){
   const r=$('#rates');if(r)r.innerHTML=`<span class="rchip">Ставка <b>$${nf(S.set.rate,2)}/кг</b></span><span class="rchip">$1 = <b>${nf(S.set.usdKgs,2)}</b> сом</span><span class="rchip">$1 = <b>¥${nf(S.set.cnyUsd,2)}</b></span>`;
-  const bn=$('#bn');if(bn)bn.innerHTML=S.stale?'<div class="banner">Нет связи с базой. Данные могут быть устаревшими, изменения сохранятся, когда связь вернётся.</div>':'';
+  const bn=$('#bn');if(bn)bn.innerHTML=(S.arc?`<div class="banner" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px"><span>Архив ${S.arc} года — только просмотр</span><span style="display:flex;gap:8px;flex-wrap:wrap">${S.role==='director'?'<button class="btn sm" data-act="unarchiveYear">Вернуть в работу</button>':''}<a class="btn sm primary" href="./">Выйти из архива</a></span></div>`:'')+(S.stale?'<div class="banner">Нет связи с базой. Данные могут быть устаревшими, изменения сохранятся, когда связь вернётся.</div>':'');
 }
 function renderBody(){const b=$('#vbody');if(!b||!S.view)return;const y=window.scrollY;b.innerHTML=V[S.view].body();window.scrollTo({top:y});fillNames();}
 async function fillNames(){if(!S.user)return;const els=$$('[data-uid]');if(!els.length)return;const ids=[...new Set(els.map(e=>e.dataset.uid))];try{const ps=await S.user.profiles(ids);els.forEach(e=>{const p=ps[e.dataset.uid];e.textContent=(p&&p.name)||'Сотрудник';});}catch(e){}}
@@ -568,11 +569,12 @@ V.batches={
     const act=L.filter(b=>b.ships.length===0||b.cnt[DONE]<b.ships.length);
     const f=S.f.bShow;const show=f==='active'?act:L;
     let h=`<div class="chips"><button class="chip${f==='active'?' on':''}" data-act="fset" data-k="bShow" data-v="active">Активные<i>${act.length}</i></button><button class="chip${f==='all'?' on':''}" data-act="fset" data-k="bShow" data-v="all">Все<i>${L.length}</i></button></div>`;
+    if(!S.arc)h=chinaPending()+h;
     if(!L.length)return h+emptyBox('Машин пока нет','Создайте машину (партию), затем добавляйте в неё грузы.',P().batch?'<button class="btn primary" data-act="batchNew">Создать машину</button>':'');
     if(!show.length)return h+emptyBox('Активных машин нет','Все грузы выданы. Откройте вкладку «Все».');
     h+=`<div class="list">${show.map((b,i)=>{const n=b.ships.length;const st=n?Math.min(...b.ships.map(s=>s.status)):0;
       return `<div class="row" style="--i:${Math.min(i,20)}" data-act="batchOpen" data-id="${esc(b.id)}">
-       <div class="line2"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="big">${esc(bName(b.id))}</span>${b.plate?`<span class="tag mono">${esc(b.plate)}</span>`:''}${b.wh?`<span class="tag">${esc(WH[b.wh])}</span>`:''}</div><span class="pill static ${ST[st].c}">${n?ST[st].s:'Пустая'}</span></div>
+       <div class="line2"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="big">${esc(bName(b.id))}</span>${b.plate?`<span class="tag mono">${esc(b.plate)}</span>`:''}${b.wh?`<span class="tag">${esc(WH[b.wh])}</span>`:''}${b.chinaLoad?'<span class="tag">Из Китая</span>':''}</div><span class="pill static ${ST[st].c}">${n?ST[st].s:'Пустая'}</span></div>
        <div class="kv" style="margin-top:8px">${b.dateSent?`<span>Отправка <b>${dmy(b.dateSent)}</b></span>`:''}${b.dateArrived?`<span>Прибытие <b>${dmy(b.dateArrived)}</b></span>`:''}<span>Грузов <b>${n}</b></span><span>Кг <b>${kgf(b.kg)}</b></span>${prof?`<span>Заработали <b class="${b.profit>=0?'green':'red'}">${money(b.profit)}</b></span>`:`<span>С клиентов <b>${money(b.rev)}</b></span>`}</div>
        ${n&&b.cnt.filter(Boolean).length>1?`<div class="kv" style="margin-top:6px">${ST.map((s,k)=>b.cnt[k]?`<span class="pill static ${s.c}">${s.s}: ${b.cnt[k]}</span>`:'').join('')}</div>`:''}</div>`;}).join('')}</div>`;
     return h;}};
@@ -716,6 +718,9 @@ V.config={
        <div class="frow" style="align-items:flex-end"><div class="f"><label for="c-arch">Архивировать выданные и оплаченные грузы старше, дней</label><input id="c-arch" inputmode="numeric" value="90"></div><button class="btn" data-act="archive">Архивировать</button></div>
        <p class="note" style="margin:8px 0 0">Архивные грузы остаются в отчётах, поиске и карточках клиентов, но занимают в базе одну запись на 400 грузов, и CRM работает быстрее.</p></div>`;
     }
+    if(S.role==='director'&&!S.arc){const y=closeYearOf();const ys=[];for(let k=2026;k<=new Date().getFullYear();k++)ys.push(k);
+      h+=`<div class="card"><h3>Новый год: архив машин</h3><p class="note" style="margin:0 0 10px">Все машины, грузы, оплаты и расходы ${y} года уходят в архив и пропадают из рабочих списков, долгов и отслеживания у клиентов. Нумерация новых машин начнётся с 1. В архиве всё можно открыть и посмотреть, а при необходимости вернуть.</p>
+       <div class="frow"><button class="btn primary" data-act="closeYear">Перенести ${y} год в архив</button>${ys.map(k=>`<a class="btn" href="?archive=${k}">Открыть архив ${k}</a>`).join('')}</div></div>`;}
     return h;}};
 
 function stripId(o){const c=Object.assign({},o);delete c.id;return c;}
@@ -808,12 +813,13 @@ function batchRender(m,id){const b=S.X.batches.get(id);if(!b){closeModal(m);retu
    <div class="tiles"><div class="tile"><small>Грузов</small><b>${ships.length}</b></div><div class="tile"><small>Мест</small><b>${nf(b.places,0,0)}</b></div><div class="tile"><small>Вес</small><b>${kgf(b.kg)} кг</b>${b.vol?`<em>${nf(b.vol,0,2)} м³</em>`:''}</div><div class="tile"><small>С клиентов</small><b>${money(b.rev)}</b></div>${b.own?`<div class="tile"><small>Свои грузы</small><b>${money(b.own)}</b><em>себестоимость</em></div>`:''}
    ${prof?`<div class="tile"><small>Фура</small><b>${money(b.truckUsd)}</b>${b.truckCur&&b.truckCur!=='usd'?`<em>${curAmt(num(b.truckCost),b.truckCur)}</em>`:''}</div><div class="tile"><small>Прочие расходы</small><b>${money(b.cost-b.truckUsd)}</b></div><div class="tile ${b.profit>=0?'good':'bad'} hi"><small>Заработали</small><b>${money(b.profit)}</b><em>≈ ${som(b.profit*S.set.usdKgs)}</em></div>`:''}</div>
    ${can?`<div class="card"><h3>Одним нажатием для всей машины</h3><div class="frow"><button class="btn" data-act="bAll" data-v="1">${ST[1].s}: отправлена сегодня</button><button class="btn" data-act="bAll" data-v="2">Прибыла в Топо</button><button class="btn" data-act="bAll" data-v="3">Прибыла в Бишкек</button><button class="btn" data-act="bAll" data-v="4">Всё выдано</button><button class="btn" data-act="bAll" data-v="0">Вернуть «На складе»</button></div></div>`:''}
+   ${b.chinaLoad?chinaSection(b):''}
    <div class="frow"><button class="btn dark" data-act="rcptBatch">Квитанции клиентам (PDF)</button></div>
    <div class="line2"><div class="sec-title">Грузы в машине</div>${can?'<button class="btn sm" data-act="bAdd">'+ic('plus')+'Добавить грузы</button>':''}</div>
    ${ships.length?`<div class="list">${ships.map((s,i)=>shipRow(s,i)).join('')}</div>`:emptyBox('Машина пустая','Добавьте грузы, которые едут в этой фуре.')}
    ${prof?`<div class="line2"><div class="sec-title">Расходы на машину</div><button class="btn sm" data-act="bExp">${ic('plus')}Расход</button></div>${b.exps.length?`<div class="list">${b.exps.map(e=>`<div class="row" data-act="expOpen" data-id="${esc(e.id)}"><div class="line2"><span><b>${esc(e.category)}</b> <span class="muted">${dmy(e.date)} ${esc(e.note||'')}</span></span><b class="num">−${money(e.usd)}</b></div></div>`).join('')}</div>`:'<p class="note" style="margin:0">Растаможка, грузчики и другие расходы этой машины. Стоимость фуры укажите в «Изменить».</p>'}`:''}`;
   let f=$('.mfoot',m);if(!f){f=document.createElement('div');f.className='mfoot';m.appendChild(f);}
-  f.innerHTML=`<button class="btn" data-act="closeModal">Закрыть</button>${can?'<button class="btn primary" data-act="batchEdit">Изменить</button>':''}`;fillNames();}
+  f.innerHTML=`<button class="btn" data-act="closeModal">Закрыть</button>${can?'<button class="btn primary" data-act="batchEdit">Изменить</button>':''}`;fillNames();if(b.chinaLoad)chinaPhotos(m);}
 async function bAll(btn){const m=btn.closest('.modal');const b=S.X.batches.get(m._bid);const st=+btn.dataset.v;const ids=b.ships.filter(s=>!s.arch).map(s=>s.id);
   if(!ids.length){toast('В машине нет грузов','err');return;}
   if(!await confirmBox(`Перевести все грузы машины ${bName(b.id)} (${ids.length} шт.) в статус «${ST[st].l}»?`,'Да, перевести'))return;
@@ -1111,6 +1117,12 @@ function linkModal(token,key){
 /* ---------- actions ---------- */
 const ACT={
   closeModal:el=>closeModal(el),
+  closeYear:()=>closeYearModal(),
+  async unarchiveYear(){if(!await confirmBox('Вернуть все записи архива '+S.arc+' года обратно в рабочую CRM?','Вернуть'))return;
+    const {data,error}=await SB.rpc('unarchive_year',{p_year:S.arc});if(error){toast(errMsg(error),'err');return;}toast('Возвращено записей: '+data);setTimeout(()=>location.href='./',800);},
+  async cnRetry(el){const id=el.dataset.id;el.disabled=true;toast('Перевожу список, это займёт около минуты…');
+    try{const bid=await chinaProcess(id);toast('Готово: добавлена машина '+(bName(bid)||''));}catch(e){toast(cnErr(e),'err');}el.disabled=false;},
+  async cnFile(el){const u=await cnSigned(el.dataset.p);if(u)window.open(u,'_blank','noopener');},
   moreMenu(){const vs=P().views.slice(4);const m=openModal({title:'Ещё',body:`<div class="list">${vs.map(v=>`<a class="row" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit" href="#${v}" data-act="closeModal">${ic(VM[v].i,'width="22" height="22"')}<b>${VM[v].t}</b></a>`).join('')}</div>`});},
   fset(el){S.f[el.dataset.k]=el.dataset.v;if(el.dataset.k==='st')S.f.lim=150;renderBody();},
   ftoggle(){if(S.f.fopen||S.f.wh!=='all'||S.f.batch!=='all'){S.f.fopen=false;S.f.wh='all';S.f.batch='all';}else S.f.fopen=true;renderBody();},
@@ -1186,6 +1198,129 @@ document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset
 document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.f&&t.tagName==='SELECT'){S.f[t.dataset.f]=t.value;renderBody();}
   if(t.dataset.act2==='staffRole'){const s=S.d.staff.find(x=>x.id===t.dataset.id);if(s){const {error}=await SB.from('staff').update({role:t.value}).eq('user_id',s.id);if(error)toast(errMsg(error),'err');else toast('Роль изменена');reloadMeta();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=topModal();if(m)closeModal(m);}});
+
+/* ---------- Загрузки из Китая ---------- */
+/* Сотрудник в Китае загружает список погрузки (Excel на китайском), фото и расходы.
+   Функция china-translate (Claude) переводит список, china_commit создаёт машину и грузы «В пути». */
+const CN_BUCKET='china-loads';
+function cnErr(e){const m=String(e&&e.message||e||'');if(/no_api_key/.test(m))return 'Не настроен ключ ИИ для перевода (ANTHROPIC_API_KEY в Supabase).';return m||'Ошибка';}
+async function cnSigned(path){if(!path)return '';if(S.cnUrls[path]&&S.cnUrls[path].t>Date.now())return S.cnUrls[path].u;
+  const {data,error}=await SB.storage.from(CN_BUCKET).createSignedUrl(path,3600);if(error){toast(errMsg(error),'err');return '';}
+  S.cnUrls[path]={u:data.signedUrl,t:Date.now()+3000000};return data.signedUrl;}
+function excelToText(buf){const wb=XLSX.read(buf,{type:'array'});const out=[];
+  for(const name of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:false,defval:''})
+      .map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ').trim())).filter(r=>r.some(Boolean));
+    if(rows.length)out.push('### '+name+'\n'+rows.map(r=>r.join('\t')).join('\n'));}
+  return out.join('\n\n');}
+async function shrinkPhoto(file){try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));return b?{blob:b,ext:'jpg',type:'image/jpeg'}:null;}catch(e){return null;}}
+async function chinaProcess(id){const ref=S.db.doc('china_loads/'+id);const d=(await ref.get()).data();
+  if(!d)throw new Error('Загрузка не найдена');if(d.batchId)return d.batchId;
+  await ref.set(Object.assign({},d,{status:'translating',error:''}));
+  let ai=null,err='';
+  try{const {data,error}=await SB.functions.invoke('china-translate',{body:{text:d.text||'',note:d.note||''}});
+    if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m;}catch(e){}throw new Error(m);}ai=data;}catch(e){err=String(e.message||e);}
+  if(!ai||!Array.isArray(ai.rows)||!ai.rows.length){await ref.set(Object.assign({},d,{status:'error',error:err||'В файле не найдены грузы'}));throw new Error(err||'В файле не найдены грузы');}
+  const formCost=num(d.deliveryCost);
+  const upd=Object.assign({},d,{status:'translated',error:'',
+    ai:{summary:ai.summary||'',deliveryCost:num(ai.deliveryCost),deliveryCur:ai.deliveryCur||'',etaTopo:ai.etaTopo||''},
+    expensesAll:[...(d.expenses||[]),...(ai.expenses||[]).filter(x=>num(x.amount)).map(x=>({name:x.name,amount:num(x.amount),cur:x.cur||'cny',fromFile:true}))],
+    deliveryCost:formCost||num(ai.deliveryCost),deliveryCur:formCost?(d.deliveryCur||'cny'):(ai.deliveryCur||d.deliveryCur||'cny'),
+    etaTopo:d.etaTopo||(/^\d{4}-\d{2}-\d{2}$/.test(ai.etaTopo||'')?ai.etaTopo:'')});
+  await ref.set(upd);
+  const rows=ai.rows.map(r=>({client:String(r.client||'').trim(),name:r.name||r.name_cn||'',places:num(r.places),kg:num(r.kg),vol:num(r.vol),track:r.track||'',note:[r.note,r.name_cn].filter(Boolean).join(' · ')}));
+  const {data:bid,error}=await SB.rpc('china_commit',{p_load:id,p_rows:rows,p_translated:true});
+  if(error){await ref.set(Object.assign({},upd,{status:'error',error:errMsg(error)}));throw error;}
+  return bid;}
+
+/* Для директора и менеджера: загрузки, которые ещё не стали машиной */
+function chinaPending(){const L=(S.d.china_loads||[]).filter(x=>!x.batchId);if(!L.length)return '';
+  const busy=x=>x.status==='translating'&&Date.now()-(x.updatedAt||x.createdAt||0)<5*60000;
+  return `<div class="card"><h3>Загрузки из Китая ждут добавления</h3><div class="list">${L.map(x=>`<div class="row" style="cursor:default"><div class="line2"><span><b>${esc(x.plate||'Без номера')}</b> <span class="muted">${x.dateSent?dmy(x.dateSent):''} · ${esc(x.byName||'')}</span>${x.error?`<br><span class="red" style="font-size:13px">${esc(cnErr(x.error))}</span>`:''}</span>
+    ${busy(x)?'<span class="pill static st1">Перевод…</span>':(S.role==='director'?`<button class="btn sm primary" data-act="cnRetry" data-id="${esc(x.id)}">Перевести и добавить</button>`:'')}</div></div>`).join('')}</div></div>`;}
+
+/* Раздел «Из Китая» в карточке машины */
+function chinaSection(b){const L=(S.d.china_loads||[]).find(x=>x.id===b.chinaLoad);if(!L)return '';
+  const dir=S.role==='director';const exp=L.expensesAll||L.expenses||[];
+  const tot={};exp.forEach(e=>{tot[e.cur||'cny']=(tot[e.cur||'cny']||0)+num(e.amount);});
+  return `<div class="card"><h3>Из Китая</h3><div class="kv">
+    ${dir?`<span>Доставка до Топо <b>${num(L.deliveryCost)?curAmt(num(L.deliveryCost),L.deliveryCur||'cny'):'не указана'}</b></span>`:''}
+    <span>Прибытие на Топо (план) <b>${L.etaTopo?dmy(L.etaTopo):'не указано'}</b></span>
+    ${L.dateSent?`<span>Отправка из Китая <b>${dmy(L.dateSent)}</b></span>`:''}${L.byName?`<span>Загрузил <b>${esc(L.byName)}</b></span>`:''}</div>
+    ${L.ai&&L.ai.summary?`<p class="note" style="margin:8px 0 0">${esc(L.ai.summary)}</p>`:''}
+    ${L.note?`<p class="note" style="margin:8px 0 0">Примечание из Китая: ${esc(L.note)}</p>`:''}
+    ${dir&&exp.length?`<div class="sec-title" style="margin-top:12px">Расходы (из Китая)</div><div class="list" style="margin-top:6px">${exp.map(e=>`<div class="row" style="cursor:default"><div class="line2"><span>${esc(e.name||'Расход')}${e.fromFile?' <span class="muted" style="font-size:12px">из файла</span>':''}</span><b class="num">${curAmt(num(e.amount),e.cur||'cny')}</b></div></div>`).join('')}</div>
+      <p class="note" style="margin:6px 0 0">Итого расходов: <b>${Object.entries(tot).map(([c,v])=>curAmt(v,c)).join(' + ')}</b></p>`:''}
+    <div class="frow" style="margin-top:10px">${L.files&&L.files.excel?`<button class="btn sm" data-act="cnFile" data-p="${esc(L.files.excel)}">Excel из Китая (оригинал)</button>`:''}</div>
+    <div class="cn-photos" data-load="${esc(L.id)}" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px"></div></div>`;}
+async function chinaPhotos(m){const box=$('.cn-photos',m);if(!box)return;const L=(S.d.china_loads||[]).find(x=>x.id===box.dataset.load);const ps=(L&&L.files&&L.files.photos)||[];
+  if(!ps.length)return;const urls=await Promise.all(ps.map(cnSigned));if(!box.isConnected)return;
+  box.innerHTML=urls.map(u=>u?`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Фото груза" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block"></a>`:'').join('');}
+
+/* Закрыть год: всё в архив, кроме отмеченных машин */
+function closeYearOf(){const d=new Date();return String(d.getMonth()===11?d.getFullYear():d.getFullYear()-1);}
+function closeYearModal(){const y=closeYearOf();const L=S.X.blist;
+  const transit=L.filter(b=>b.ships.length&&Math.min(...b.ships.map(s=>s.status))<DONE);
+  const m=openModal({title:'Перенести '+y+' год в архив',wide:true,body:`
+    <p style="margin:0">В архив уйдут <b>${L.length}</b> машин, <b>${S.d.shipments.length}</b> грузов, <b>${S.d.payments.length}</b> оплат${S.d.expenses.length?' и расходы':''}. Они пропадут из рабочих списков, долгов клиентов и ссылок отслеживания.</p>
+    ${transit.length?`<div class="banner" style="margin:0">Ещё не выданы грузы в машинах: ${transit.map(b=>esc(bName(b.id))).join(', ')}. Отметьте ниже те, что нужно оставить в работе.</div>`:''}
+    <div class="sec-title">Оставить в работе (не архивировать)</div>
+    <div class="list">${L.map(b=>`<label class="row" style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="cy-keep" value="${esc(b.id)}"${/остат/i.test(b.number||'')?' checked':''}><span><b>${esc(bName(b.id))}</b>${b.plate?' · '+esc(b.plate):''} <span class="muted">· грузов ${b.ships.length}</span></span></label>`).join('')}</div>
+    <p class="note" style="margin:0">Перед переносом база сохраняет полную резервную копию. Новые машины будут нумероваться с 1.</p>`,
+    foot:`<button class="btn" data-act="closeModal">Отмена</button><button class="btn danger" id="cy-go">Перенести в архив</button>`});
+  $('#cy-go',m).onclick=async()=>{const keep=$$('.cy-keep',m).filter(x=>x.checked).map(x=>x.value);
+    if(!await confirmBox('Перенести '+y+' год в архив'+(keep.length?' (кроме отмеченных: '+keep.length+')':'')+'?','Перенести',true))return;
+    $('#cy-go',m).disabled=true;const {data,error}=await SB.rpc('archive_year',{p_year:y,p_keep_batches:keep});
+    if(error){toast(errMsg(error),'err');$('#cy-go',m).disabled=false;return;}
+    toast('Готово: '+y+' год в архиве');setTimeout(()=>location.reload(),900);};}
+
+/* ---------- Окно сотрудника в Китае (на китайском) ---------- */
+const CN_ST={new:'已提交',translating:'正在翻译…',translated:'正在添加…',error:'出错，经理会处理',done:'已添加到系统'};
+function chinaBoot(){S.cnLoads=[];
+  S.db.collection('china_loads').onSnapshot(snap=>{S.cnLoads=docs(snap).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));chinaRender();},e=>toast(errMsg(e),'err'));
+  chinaRender();}
+function chinaRender(){const L=S.cnLoads||[];
+  if(!$('#cn-app'))$('#root').innerHTML=`<div id="cn-app" style="max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px">
+    <div class="line2"><div><b style="font-size:20px">Jetigen Cargo · 中国装车</b><div class="muted" style="font-size:13px">${esc((S.me&&S.me.name)||'')}</div></div><button class="btn sm" data-act="logout">退出</button></div>
+    <button class="btn primary" id="cn-new" style="justify-content:center;padding:14px">${ic('plus')}新建装车单（上传清单和照片）</button>
+    <div id="cn-list"></div></div>`;
+  $('#cn-new').onclick=chinaForm;
+  $('#cn-list').innerHTML=`<div class="sec-title">我的装车单</div>`+(L.length?`<div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" style="cursor:default"><div class="line2"><span><b>${esc(x.plate||'—')}</b> <span class="muted">${x.dateSent||''}</span>${x.batchNumber?`<br><span style="font-size:13px">车次 № ${esc(x.batchNumber)}</span>`:''}</span><span class="pill static ${x.status==='done'?'st4':x.status==='error'?'st2':'st1'}">${CN_ST[x.status]||x.status}</span></div></div>`).join('')}</div>`:'<p class="note">还没有装车单。</p>');}
+function cnExpRow(){return `<div class="fgrid cn-exp" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) 112px;margin-top:6px"><input placeholder="费用名称（例如：装车费）" class="cn-en"><input placeholder="金额" inputmode="decimal" class="cn-ea"><select class="cn-ec"><option value="cny">¥ 人民币</option><option value="usd">$ 美元</option></select></div>`;}
+function chinaForm(){const m=openModal({title:'新建装车单',wide:true,body:`<div class="fgrid">
+    <div class="f"><label for="cn-plate">车牌号</label><input id="cn-plate" placeholder="例如：新Q64081"></div>
+    <div class="f"><label for="cn-date">发车日期</label><input id="cn-date" type="date" value="${today()}"></div>
+    <div class="f"><label for="cn-eta">预计到达 Topo 边境日期</label><input id="cn-eta" type="date"></div>
+    <div class="f"><label for="cn-cost">到 Topo 边境的运费</label><div style="display:flex;gap:6px"><input id="cn-cost" inputmode="decimal" placeholder="金额" style="flex:1;min-width:0"><select id="cn-cur" style="flex:0 0 112px;width:112px"><option value="cny">¥ 人民币</option><option value="usd">$ 美元</option></select></div></div>
+    <div class="f full"><label>其他费用</label><div id="cn-exps">${cnExpRow()}</div><button class="btn sm" id="cn-addexp" style="margin-top:6px">${ic('plus')}添加费用</button></div>
+    <div class="f full"><label for="cn-xls">装车清单 Excel 文件（必填）</label><input id="cn-xls" type="file" accept=".xlsx,.xls,.csv"></div>
+    <div class="f full"><label for="cn-ph">货物照片（可以选多张）</label><input id="cn-ph" type="file" accept="image/*" multiple></div>
+    <div class="f full"><label for="cn-note">备注</label><textarea id="cn-note" rows="2"></textarea></div></div>
+    <p class="note" id="cn-msg" style="margin:0">提交后系统会自动把清单翻译成俄语，并添加为一辆在途的车。</p>`,
+    foot:`<button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="cn-go">提交</button>`});
+  $('#cn-addexp',m).onclick=e=>{e.preventDefault();$('#cn-exps',m).insertAdjacentHTML('beforeend',cnExpRow());};
+  $('#cn-go',m).onclick=()=>chinaSubmit(m);}
+async function chinaSubmit(m){const g=id=>$('#'+id,m);const msg=t=>{g('cn-msg').textContent=t;};
+  const xf=g('cn-xls').files[0];if(!xf){toast('请选择 Excel 文件','err');return;}
+  const btn=g('cn-go');btn.disabled=true;
+  try{msg('正在读取文件…');let text='';try{text=excelToText(await xf.arrayBuffer());}catch(e){throw new Error('Excel 文件无法读取');}
+    if(!text.trim())throw new Error('Excel 文件是空的');
+    const id=today().replace(/-/g,'')+'-'+rid().slice(0,6).toLowerCase();
+    msg('正在上传文件…');const ext=(xf.name.split('.').pop()||'xlsx').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const xp=id+'/list.'+ext;let r=await SB.storage.from(CN_BUCKET).upload(xp,xf,{contentType:xf.type||'application/octet-stream'});if(r.error)throw r.error;
+    const photos=[];const fs=[...g('cn-ph').files];
+    for(let i=0;i<fs.length;i++){msg('正在上传照片 '+(i+1)+'/'+fs.length+'…');const sm=await shrinkPhoto(fs[i]);
+      const ext2=sm?sm.ext:((fs[i].name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''));const pp=id+'/photo-'+(i+1)+'.'+ext2;
+      r=await SB.storage.from(CN_BUCKET).upload(pp,sm?sm.blob:fs[i],{contentType:sm?sm.type:(fs[i].type||'image/jpeg')});if(r.error)throw r.error;photos.push(pp);}
+    const expenses=$$('.cn-exp',m).map(x=>({name:$('.cn-en',x).value.trim(),amount:num($('.cn-ea',x).value),cur:$('.cn-ec',x).value})).filter(x=>x.amount);
+    await S.db.doc('china_loads/'+id).set({plate:g('cn-plate').value.trim(),dateSent:g('cn-date').value,etaTopo:g('cn-eta').value,
+      deliveryCost:num(g('cn-cost').value),deliveryCur:g('cn-cur').value,expenses,note:g('cn-note').value.trim(),
+      files:{excel:xp,excelName:xf.name,photos},text,status:'new',byName:(S.me&&S.me.name)||'',createdAt:Date.now(),updatedAt:Date.now(),createdBy:S.uid});
+    msg('正在翻译并添加到系统，大约需要一分钟，请不要关闭页面…');
+    try{await chinaProcess(id);closeModal(m);toast('完成！已添加到系统');}
+    catch(e){closeModal(m);toast('文件已保存。翻译暂时失败，经理会处理。','err');}
+  }catch(e){toast('出错：'+errMsg(e),'err');msg('出错：'+errMsg(e));btn.disabled=false;}}
 
 /* ---------- Supabase backend ---------- */
 const CFG=window.JC_CONFIG||{};let SB=null;
@@ -1285,9 +1420,11 @@ function sub(name,ref,fn){const t=setTimeout(()=>{if(!S.loaded[name]){S.stale=tr
   return ref.onSnapshot(snap=>{fn(snap);clearTimeout(t);S.loaded[name]=true;if(S.stale&&Object.values(S.loaded).every(Boolean))S.stale=false;schedule();},
     err=>{clearTimeout(t);S.loaded[name]=true;console.warn(name,err);toast(errMsg(err),'err');schedule();});}
 const docs=snap=>snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
-function subscribeData(){if(S.dataSubbed)return;S.dataSubbed=true;
-  const cols=['shipments','batches','clients','payments','archive'];if(P().exp)cols.push('expenses');
-  for(const c of cols)sub(c,S.db.collection(c),snap=>{S.d[c]=docs(snap);});}
+function subscribeData(){if(S.dataSubbed)return;S.dataSubbed=true;const pre=S.arc?'y'+S.arc+'_':'';
+  const cols=['shipments','batches','payments','archive'];if(P().exp)cols.push('expenses');
+  for(const c of cols)sub(c,S.db.collection(pre+c),snap=>{S.d[c]=docs(snap);});
+  sub('clients',S.db.collection('clients'),snap=>{S.d.clients=docs(snap);});
+  if(!S.arc)sub('china_loads',S.db.collection('china_loads'),snap=>{S.d.china_loads=docs(snap).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));});}
 async function boot(){
   if(!CFG.url||!CFG.anonKey||/YOUR/.test(CFG.url)){fatal('Не заполнены настройки базы',location.protocol==='file:'?'Вы открыли файл с компьютера. Откройте CRM по ссылке: https://dolontaalaibekov201-prog.github.io/jetigen-app/':'Откройте файл config.js и вставьте адрес и ключ проекта Supabase.');return;}
   if(!window.supabase){gate(`<b>Не удалось подключиться к базе</b><p class="muted" style="margin:0">Не загрузился модуль базы. Проверьте интернет (если включён VPN или блокировщик рекламы — отключите) и обновите страницу.</p><button class="btn primary" onclick="location.reload()">Обновить</button>`);return;}
@@ -1306,6 +1443,7 @@ async function boot(){
   if(!me.active){fatal('Доступ отключён','Обратитесь к директору.');return;}
   S.role=me.role;S.isOwner=me.is_owner;S.me={name:me.name||emailToLogin(S.email)};
   S.db=mkDB(SB);S.user=userShim;S.dl=dlShim;
+  if(S.role==='china'){chinaBoot();return;}
   await reloadMeta();
   SB.channel('staff-rt').on('postgres_changes',{event:'*',schema:'public',table:'staff'},async p=>{const r=p.new&&p.new.user_id?p.new:p.old;
       if(r&&r.user_id===S.uid&&(p.eventType==='DELETE'||!p.new.active||p.new.role!==S.role)){location.reload();return;}reloadMeta();}).subscribe();
