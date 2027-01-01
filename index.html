@@ -430,7 +430,7 @@ function openModal({title,body,foot='',wide=false,onMount,refresh}){
   return m;}
 function closeModal(el){const w=el.closest?el.closest('.mwrap'):el;if(!w)return;const m=$('.modal',w);S.live=S.live.filter(x=>x!==m);w.classList.add('closing');setTimeout(()=>w.remove(),170);}
 function topModal(){const ws=$$('#modals .mwrap:not(.closing)');return ws.length?$('.modal',ws[ws.length-1]):null;}
-function confirmBox(text,okLabel='Да',danger=false){return new Promise(res=>{const m=openModal({title:'Подтвердите',body:`<p style="margin:0">${esc(text)}</p>`,foot:`<button class="btn" data-act="closeModal">Отмена</button><button class="btn ${danger?'danger':'primary'}" id="cf-ok">${esc(okLabel)}</button>`});let done=false;$('#cf-ok',m).onclick=()=>{done=true;res(true);closeModal(m);};const w=m.closest('.mwrap');new MutationObserver((_,o)=>{if(!w.isConnected){o.disconnect();if(!done)res(false);}}).observe($('#modals'),{childList:true});});}
+function confirmBox(text,okLabel='Да',danger=false,title='Подтвердите',cancelLabel='Отмена'){return new Promise(res=>{const m=openModal({title,body:`<p style="margin:0">${esc(text)}</p>`,foot:`<button class="btn" data-act="closeModal">${esc(cancelLabel)}</button><button class="btn ${danger?'danger':'primary'}" id="cf-ok">${esc(okLabel)}</button>`});let done=false;$('#cf-ok',m).onclick=()=>{done=true;res(true);closeModal(m);};const w=m.closest('.mwrap');new MutationObserver((_,o)=>{if(!w.isConnected){o.disconnect();if(!done)res(false);}}).observe($('#modals'),{childList:true});});}
 
 /* ---------- derived data ---------- */
 function norm(s,arch,archId){if(isWhOnly(s.client)){const o=normBill(s,arch,archId);return Object.assign(o,{rate:0,sumUsd:0,cny:0,usd:0,whOnly:true});}return normBill(s,arch,archId);}
@@ -1208,7 +1208,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=topModal();
 /* Сотрудник в Китае загружает список погрузки (Excel на китайском), фото и расходы.
    Функция china-translate (Claude) переводит список, china_commit создаёт машину и грузы «В пути». */
 const CN_BUCKET='china-loads';
-function cnErr(e){const m=String(e&&e.message||e||'');if(/no_api_key/.test(m))return 'Не настроен ключ ИИ для перевода (ANTHROPIC_API_KEY в Supabase).';return m||'Ошибка';}
+function cnErr(e){const m=String(e&&e.message||e||'');const k=/no_kg:(\d+)\/(\d+)/.exec(m);if(k)return `Нет веса у ${k[1]} из ${k[2]} грузов — сотрудник в Китае должен прислать исправленный файл. «Перевести и добавить» добавит как есть.`;if(/no_api_key/.test(m))return 'Не настроен ключ ИИ для перевода (ANTHROPIC_API_KEY в Supabase).';return m||'Ошибка';}
 async function cnSigned(path){if(!path)return '';if(S.cnUrls[path]&&S.cnUrls[path].t>Date.now())return S.cnUrls[path].u;
   const {data,error}=await SB.storage.from(CN_BUCKET).createSignedUrl(path,3600);if(error){toast(errMsg(error),'err');return '';}
   S.cnUrls[path]={u:data.signedUrl,t:Date.now()+3000000};return data.signedUrl;}
@@ -1220,7 +1220,7 @@ function excelToText(buf){const wb=XLSX.read(buf,{type:'array'});const out=[];
 async function shrinkPhoto(file){try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
     const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));return b?{blob:b,ext:'jpg',type:'image/jpeg'}:null;}catch(e){return null;}}
-async function chinaProcess(id){const ref=S.db.doc('china_loads/'+id);const d=(await ref.get()).data();
+async function chinaProcess(id,opt={}){const ref=S.db.doc('china_loads/'+id);const d=(await ref.get()).data();
   if(!d)throw new Error('Загрузка не найдена');if(d.batchId)return d.batchId;
   await ref.set(Object.assign({},d,{status:'translating',error:''}));
   let ai=null,err='';
@@ -1235,12 +1235,16 @@ async function chinaProcess(id){const ref=S.db.doc('china_loads/'+id);const d=(a
     etaTopo:d.etaTopo||(/^\d{4}-\d{2}-\d{2}$/.test(ai.etaTopo||'')?ai.etaTopo:'')});
   await ref.set(upd);
   const rows=ai.rows.map(r=>({client:String(r.client||'').trim(),name:r.name||r.name_cn||'',places:num(r.places),kg:num(r.kg),vol:num(r.vol),track:r.track||'',note:[r.note,r.name_cn].filter(Boolean).join(' · ')}));
+  /* Вес обязателен для загрузки сотрудником: без веса машину не создаём, ждём исправленный файл */
+  if(opt.requireKg){const bad=rows.filter(r=>!(r.kg>0));
+    if(bad.length){await ref.set(Object.assign({},upd,{status:'needkg',error:'no_kg:'+bad.length+'/'+rows.length}));
+      const e=new Error('no_kg');e.code='no_kg';e.bad=bad;e.total=rows.length;throw e;}}
   const {data:bid,error}=await SB.rpc('china_commit',{p_load:id,p_rows:rows,p_translated:true});
   if(error){await ref.set(Object.assign({},upd,{status:'error',error:errMsg(error)}));throw error;}
   return bid;}
 
 /* Для директора и менеджера: загрузки, которые ещё не стали машиной */
-function chinaPending(){const L=(S.d.china_loads||[]).filter(x=>!x.batchId);if(!L.length)return '';
+function chinaPending(){const L=(S.d.china_loads||[]).filter(x=>!x.batchId&&x.status!=='replaced');if(!L.length)return '';
   const busy=x=>x.status==='translating'&&Date.now()-(x.updatedAt||x.createdAt||0)<5*60000;
   return `<div class="card"><h3>Загрузки из Китая ждут добавления</h3><div class="list">${L.map(x=>`<div class="row" style="cursor:default"><div class="line2"><span><b>${esc(x.plate||'Без номера')}</b> <span class="muted">${x.dateSent?dmy(x.dateSent):''} · ${esc(x.byName||'')}</span>${x.error?`<br><span class="red" style="font-size:13px">${esc(cnErr(x.error))}</span>`:''}</span>
     ${busy(x)?'<span class="pill static st1">Перевод…</span>':(S.role==='director'?`<button class="btn sm primary" data-act="cnRetry" data-id="${esc(x.id)}">Перевести и добавить</button>`:'')}</div></div>`).join('')}</div></div>`;}
@@ -1281,7 +1285,9 @@ function closeYearModal(){const y=closeYearOf();const L=S.X.blist;
     toast('Готово: '+y+' год в архиве');setTimeout(()=>location.reload(),900);};}
 
 /* ---------- Окно сотрудника в Китае (на китайском) ---------- */
-const CN_ST={new:'已提交',translating:'正在翻译…',translated:'正在添加…',error:'出错，经理会处理',done:'已添加到系统'};
+const CN_ST={new:'已提交',translating:'正在翻译…',translated:'正在添加…',error:'出错，经理会处理',done:'已添加到系统',needkg:'缺少重量，请重新提交',replaced:'已重新提交'};
+const CN_KG_RE=/重量|毛重|净重|公斤|千克|kg|吨|вес/i;
+const CN_ETA_MAX_DAYS=30;
 function chinaBoot(){S.cnLoads=[];
   S.db.collection('china_loads').onSnapshot(snap=>{S.cnLoads=docs(snap).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));chinaRender();},e=>toast(errMsg(e),'err'));
   chinaRender();}
@@ -1291,7 +1297,7 @@ function chinaRender(){const L=S.cnLoads||[];
     <button class="btn primary" id="cn-new" style="justify-content:center;padding:14px">${ic('plus')}新建装车单（上传清单和照片）</button>
     <div id="cn-list"></div></div>`;
   $('#cn-new').onclick=chinaForm;
-  $('#cn-list').innerHTML=`<div class="sec-title">我的装车单</div>`+(L.length?`<div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" style="cursor:default"><div class="line2"><span><b>${esc(x.plate||'—')}</b> <span class="muted">${x.dateSent||''}</span>${x.batchNumber?`<br><span style="font-size:13px">车次 № ${esc(x.batchNumber)}</span>`:''}</span><span class="pill static ${x.status==='done'?'st4':x.status==='error'?'st2':'st1'}">${CN_ST[x.status]||x.status}</span></div></div>`).join('')}</div>`:'<p class="note">还没有装车单。</p>');}
+  $('#cn-list').innerHTML=`<div class="sec-title">我的装车单</div>`+(L.length?`<div class="list" style="margin-top:8px">${L.map(x=>`<div class="row" style="cursor:default"><div class="line2"><span><b>${esc(x.plate||'—')}</b> <span class="muted">${x.dateSent||''}</span>${x.batchNumber?`<br><span style="font-size:13px">车次 № ${esc(x.batchNumber)}</span>`:''}</span><span class="pill static ${x.status==='done'?'st4':(x.status==='error'||x.status==='needkg')?'st2':x.status==='replaced'?'st0':'st1'}">${CN_ST[x.status]||x.status}</span></div></div>`).join('')}</div>`:'<p class="note">还没有装车单。</p>');}
 function cnExpRow(){return `<div class="fgrid cn-exp" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) 112px;margin-top:6px"><input placeholder="费用名称（例如：装车费）" class="cn-en"><input placeholder="金额" inputmode="decimal" class="cn-ea"><select class="cn-ec"><option value="cny">¥ 人民币</option><option value="usd">$ 美元</option></select></div>`;}
 function chinaForm(){const m=openModal({title:'新建装车单',wide:true,body:`<div class="fgrid">
     <div class="f"><label for="cn-plate">车牌号</label><input id="cn-plate" placeholder="例如：新Q64081"></div>
@@ -1299,7 +1305,7 @@ function chinaForm(){const m=openModal({title:'新建装车单',wide:true,body:`
     <div class="f"><label for="cn-eta">预计到达 Topo 边境日期</label><input id="cn-eta" type="date"></div>
     <div class="f"><label for="cn-cost">到 Topo 边境的运费</label><div style="display:flex;gap:6px"><input id="cn-cost" inputmode="decimal" placeholder="金额" style="flex:1;min-width:0"><select id="cn-cur" style="flex:0 0 112px;width:112px"><option value="cny">¥ 人民币</option><option value="usd">$ 美元</option></select></div></div>
     <div class="f full"><label>其他费用</label><div id="cn-exps">${cnExpRow()}</div><button class="btn sm" id="cn-addexp" style="margin-top:6px">${ic('plus')}添加费用</button></div>
-    <div class="f full"><label for="cn-xls">装车清单 Excel 文件（必填）</label><input id="cn-xls" type="file" accept=".xlsx,.xls,.csv"></div>
+    <div class="f full"><label for="cn-xls">装车清单 Excel 文件（必填，每票货必须有重量/公斤）</label><input id="cn-xls" type="file" accept=".xlsx,.xls,.csv"></div>
     <div class="f full"><label for="cn-ph">货物照片（可以选多张）</label><input id="cn-ph" type="file" accept="image/*" multiple></div>
     <div class="f full"><label for="cn-note">备注</label><textarea id="cn-note" rows="2"></textarea></div></div>
     <p class="note" id="cn-msg" style="margin:0">提交后系统会自动把清单翻译成俄语，并添加为一辆在途的车。</p>`,
@@ -1308,9 +1314,15 @@ function chinaForm(){const m=openModal({title:'新建装车单',wide:true,body:`
   $('#cn-go',m).onclick=()=>chinaSubmit(m);}
 async function chinaSubmit(m){const g=id=>$('#'+id,m);const msg=t=>{g('cn-msg').textContent=t;};
   const xf=g('cn-xls').files[0];if(!xf){toast('请选择 Excel 文件','err');return;}
+  /* Срок прибытия: не раньше отправки; дальше месяца — переспросить */
+  const ds=g('cn-date').value||today(),eta=g('cn-eta').value;
+  if(eta){const days=Math.round((Date.parse(eta)-Date.parse(ds))/864e5);
+    if(days<0){toast('预计到达日期不能早于发车日期','err');g('cn-eta').focus();return;}
+    if(days>CN_ETA_MAX_DAYS&&!await confirmBox(`预计到达 Topo 边境日期是 ${eta}，距离发车日期 ${days} 天（超过 ${CN_ETA_MAX_DAYS} 天）。日期填写正确吗？`,'正确，继续提交',false,'请确认日期','返回修改')){g('cn-eta').focus();return;}}
   const btn=g('cn-go');btn.disabled=true;
   try{msg('正在读取文件…');let text='';try{text=excelToText(await xf.arrayBuffer());}catch(e){throw new Error('Excel 文件无法读取');}
     if(!text.trim())throw new Error('Excel 文件是空的');
+    if(!CN_KG_RE.test(text)){msg('清单里没有重量（公斤）列。请在 Excel 里给每票货填写重量，然后重新选择文件并提交。');toast('缺少重量列','err');btn.disabled=false;return;}
     const id=today().replace(/-/g,'')+'-'+rid().slice(0,6).toLowerCase();
     msg('正在上传文件…');const ext=(xf.name.split('.').pop()||'xlsx').toLowerCase().replace(/[^a-z0-9]/g,'');
     const xp=id+'/list.'+ext;let r=await SB.storage.from(CN_BUCKET).upload(xp,xf,{contentType:xf.type||'application/octet-stream'});if(r.error)throw r.error;
@@ -1322,9 +1334,13 @@ async function chinaSubmit(m){const g=id=>$('#'+id,m);const msg=t=>{g('cn-msg').
     await S.db.doc('china_loads/'+id).set({plate:g('cn-plate').value.trim(),dateSent:g('cn-date').value,etaTopo:g('cn-eta').value,
       deliveryCost:num(g('cn-cost').value),deliveryCur:g('cn-cur').value,expenses,note:g('cn-note').value.trim(),
       files:{excel:xp,excelName:xf.name,photos},text,status:'new',byName:(S.me&&S.me.name)||'',createdAt:Date.now(),updatedAt:Date.now(),createdBy:S.uid});
+    if(m._prevLoad){try{const pr=S.db.doc('china_loads/'+m._prevLoad);const pd=(await pr.get()).data();if(pd&&!pd.batchId)await pr.set(Object.assign({},pd,{status:'replaced',replacedBy:id,updatedAt:Date.now()}));}catch(e){}m._prevLoad=null;}
     msg('正在翻译并添加到系统，大约需要一分钟，请不要关闭页面…');
-    try{await chinaProcess(id);closeModal(m);toast('完成！已添加到系统');}
-    catch(e){closeModal(m);toast('文件已保存。翻译暂时失败，经理会处理。','err');}
+    try{await chinaProcess(id,{requireKg:true});closeModal(m);toast('完成！已添加到系统');}
+    catch(e){if(e&&e.code==='no_kg'){m._prevLoad=id;btn.disabled=false;
+        const t=`有 ${e.bad.length} 票货（共 ${e.total} 票）没有重量：${e.bad.slice(0,8).map(r=>r.client||'无唛头').join('、')}${e.bad.length>8?'…':''}。请在 Excel 里填写每票货的重量（公斤），然后重新选择文件并提交。`;
+        msg(t);toast('缺少重量，请修改 Excel 后重新提交','err');return;}
+      closeModal(m);toast('文件已保存。翻译暂时失败，经理会处理。','err');}
   }catch(e){toast('出错：'+errMsg(e),'err');msg('出错：'+errMsg(e));btn.disabled=false;}}
 
 /* ---------- Supabase backend ---------- */
